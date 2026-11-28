@@ -1,4 +1,5 @@
 import express from 'express';
+import compression from 'compression';
 import { createServer } from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -13,6 +14,7 @@ import { OneBlockRoom } from './oneblock.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const app = express();
+app.use(compression()); // gzip: acelera bastante o carregamento remoto (three.js tem ~1,2 MB)
 app.use(express.static(path.join(root, 'public')));
 app.use('/shared', express.static(path.join(root, 'shared')));
 app.use('/vendor/three', express.static(path.join(root, 'node_modules/three')));
