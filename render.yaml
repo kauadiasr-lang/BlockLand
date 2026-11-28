@@ -1,0 +1,8 @@
+# Blueprint do Render: "New > Blueprint" apontando para o repositório cria o serviço sozinho.
+services:
+  - type: web
+    name: blocky-land
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
+    autoDeploy: true

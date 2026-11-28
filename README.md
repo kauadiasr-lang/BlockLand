@@ -209,6 +209,7 @@ No destino: descompacte, `npm ci` e `npm start`.
 
 ## Publicar uma URL de teste
 Qualquer hospedagem que rode Node com WebSocket serve (Render, Railway, Fly.io, VPS):
+- **Render (mais simples)**: o repositório tem um `render.yaml`. No Render: *New > Blueprint*, escolha o repositório e confirme; o plano gratuito serve para teste (o servidor dorme após ~15 min sem uso e o primeiro acesso demora).
 - **Docker**: `docker build -t blocky-land . && docker run -p 2567:2567 blocky-land`
 - **Sem Docker**: comando de build `npm ci`, comando de start `npm start` (há `Procfile`). A hospedagem deve fornecer `PORT` (o servidor já lê). Verificação de saúde: `GET /healthz`.
 - Use HTTPS: o cliente troca sozinho para `wss://`.
