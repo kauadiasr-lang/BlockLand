@@ -1,0 +1,35 @@
+{
+  "name": "blocky-land",
+  "version": "1.0.0",
+  "description": "Blocky Land: hub com 6 minigames multiplayer (Colyseus + Three.js)",
+  "main": "index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "build": "esbuild node_modules/colyseus.js/build/esm/index.mjs --bundle --format=iife --global-name=Colyseus --platform=browser --target=es2020 --minify --outfile=public/vendor/colyseus.js",
+    "test": "node tools/check.mjs && node test/run.js && node tools/fuzz.mjs",
+    "e2e": "node test/e2e.cjs",
+    "fuzz": "node tools/fuzz.mjs",
+    "soak": "node tools/soak.mjs 60",
+    "soak2": "node tools/soak2.mjs 30",
+    "export": "bash tools/export.sh",
+    "check": "node tools/check.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@colyseus/schema": "^2.0.37",
+    "@colyseus/ws-transport": "^0.15.3",
+    "colyseus": "^0.15.57",
+    "colyseus.js": "^0.15.28",
+    "express": "^4.22.3",
+    "three": "^0.160.0"
+  },
+  "type": "module",
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

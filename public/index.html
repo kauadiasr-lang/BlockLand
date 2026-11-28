@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Blocky Land</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<!-- ===== HUD ===== -->
+<div id="hud" class="hidden">
+  <div id="evfx"></div>
+  <div id="teamsBar"></div>
+  <div id="killfeed"></div>
+  <div id="inspect" class="hidden"></div>
+  <div id="thiefArrow" class="hidden"><i></i><b>LADRÃO!</b></div>
+  <div id="top"><div id="modeName"></div><div id="phaseText"></div><div id="subText"></div></div>
+  <div id="eventChip" class="hidden"></div>
+  <div id="coinsHud" class="plate"></div>
+  <div id="board" class="hidden panel"></div>
+  <div id="results" class="hidden panel"></div>
+  <div id="toast" class="hidden"></div>
+  <div id="banner" class="hidden"></div>
+  <div id="deathBox" class="hidden"></div>
+  <div id="damage"></div>
+  <div id="cross"></div>
+  <div id="prompt" class="hidden"></div>
+  <div id="holdbar" class="hidden"><i></i></div>
+  <div id="stats" class="hidden"><div id="hearts"></div><div id="res"></div></div>
+  <div id="hotbar" class="hidden"></div>
+  <div id="chat"><div id="chatlog"></div><input id="chatin" class="hidden" maxlength="120" placeholder="Digite e aperte Enter..." autocomplete="off"></div>
+  <div id="help"><kbd>WASD</kbd> mover <kbd>Espaço</kbd> pular <kbd>Mouse</kbd> mirar · <kbd>E</kbd> ação <kbd>P</kbd> pets <kbd>L</kbd> trancar <kbd>Q</kbd> soltar <kbd>Tab</kbd> placar <kbd>V</kbd> câmera <kbd>1-4</kbd> emotes <kbd>Esc</kbd> menu</div>
+  <div id="shop" class="hidden panel"></div>
+  <div id="petsPanel" class="hidden panel"></div>
+  <div id="trade" class="hidden panel"></div>
+  <div id="tradeReq" class="hidden"></div>
+  <div id="hatch" class="hidden"></div>
+</div>
+
+<!-- ===== MENU ===== -->
+<div id="menu">
+  <div class="vignette"></div>
+  <header class="topbar">
+    <div class="logo"><span class="l1">BLOCKY</span><span class="l2">LAND</span></div>
+    <div class="who panel">
+      <img id="whoAvatar" class="whoimg" alt="">
+      <div><b id="whoName">Jogador</b><div class="plate coin"><img data-ic="coin"><b id="coinsMenu">0</b></div></div>
+    </div>
+  </header>
+  <div class="shell">
+    <nav class="side">
+      <button class="nav on" data-page="home"><img data-ic="play"><span>Jogar</span></button>
+      <button class="nav" data-page="modes"><img data-ic="modes"><span>Modos</span></button>
+      <button class="nav" data-page="shop"><img data-ic="bag"><span>Visual</span></button>
+      <button class="nav" data-page="help"><img data-ic="help"><span>Ajuda</span></button>
+      <button class="nav" data-page="settings"><img data-ic="gear"><span>Config</span></button>
+      <a class="nav link" href="/pets.html" target="_blank"><img data-ic="paw"><span>Pets</span></a>
+    </nav>
+    <main class="content panel">
+      <section id="page-home" class="page">
+        <div class="hero">
+          <div class="hero-card">
+            <img id="heroAvatar" alt="">
+            <div class="hero-form">
+              <label for="nameIn">Seu nome</label>
+              <input id="nameIn" type="text" maxlength="16" placeholder="Jogador" autocomplete="off">
+              <button class="btn green big" id="playBtn">JOGAR</button>
+              <button class="btn blue hidden" id="resumeBtn">CONTINUAR</button>
+              <button class="btn dark hidden" id="hubBtn">VOLTAR AO HUB</button>
+              <p id="menuSub">Entre no Hub, ande até um portal e escolha o jogo.</p>
+            </div>
+          </div>
+          <div class="hero-news">
+            <h3>NOVIDADES</h3>
+            <ul>
+              <li><b>Steal a Pet</b> — 83 pets, tiers de mutação e eventos Hackeado, Alienígena e Tempestade.</li>
+              <li><b>Bedwars</b> — proteja a cama, compre melhorias e destrua as outras.</li>
+              <li><b>Corrida Obby</b> — plataforma móvel e 2 checkpoints.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="row-title">MODOS EM DESTAQUE</div>
+        <div class="cards" id="homeCards"></div>
+      </section>
+      <section id="page-modes" class="page hidden"><div class="row-title">TODOS OS MODOS</div><div class="cards" id="modeList"></div></section>
+      <section id="page-shop" class="page hidden">
+        <div class="row-title">SEU PERSONAGEM <small>moedas desbloqueiam itens premium</small></div>
+        <div class="look">
+          <div class="look-preview">
+            <canvas id="lookCanvas"></canvas>
+            <div class="look-btns"><button class="chip" id="lookRandom">Aleatório</button><button class="chip" id="lookReset">Padrão</button></div>
+            <div class="hint">arraste para girar</div>
+          </div>
+          <div class="look-side">
+            <div class="osec">Estilos prontos</div>
+            <div class="presets" id="lookPresets"></div>
+            <div class="ltabs" id="lookTabs"></div>
+            <div class="opts" id="lookOpts"></div>
+          </div>
+        </div>
+      </section>
+      <section id="page-help" class="page hidden"><div class="row-title">COMO JOGAR</div><div id="helpList"></div></section>
+      <section id="page-settings" class="page hidden">
+        <div class="row-title">CONFIGURAÇÕES</div>
+        <div class="setting"><label>Sensibilidade do mouse <b id="sensVal"></b></label><input id="sens" type="range" min="1" max="10" step="1"></div>
+        <div class="setting"><label>Campo de visão <b id="fovVal"></b></label><input id="fov" type="range" min="60" max="100" step="1"></div>
+        <div class="setting"><label>Volume dos efeitos sonoros <b id="volVal"></b></label><input id="vol" type="range" min="0" max="10" step="1"></div>
+        <div class="setting"><label>Distância de renderização <b id="distVal"></b></label><input id="dist" type="range" min="40" max="200" step="10"></div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<script src="/vendor/colyseus.js"></script>
+<script type="importmap">{ "imports": { "three": "/vendor/three/build/three.module.js" } }</script>
+<script type="module" src="/game.js"></script>
+</body>
+</html>

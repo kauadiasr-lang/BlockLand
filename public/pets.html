@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coleção de Pets — Blocky Land</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+  body { overflow: auto; background: linear-gradient(160deg, #3fa0ff, #925cff 60%, #ff6bb5); min-height: 100%; }
+  .wrap { max-width: 1250px; margin: 0 auto; padding: 18px; }
+  h1 { font-size: 40px; margin: 6px 0 2px; text-shadow: 0 4px 0 rgba(0,0,0,.25); }
+  .sub { opacity: .9; margin-bottom: 14px; }
+  .biome { background: rgba(255,255,255,.14); border: 3px solid rgba(255,255,255,.3); border-radius: 22px; padding: 14px; margin-bottom: 16px; }
+  .biome h2 { margin: 0 0 4px; font-size: 26px; } .biome small { opacity: .9; font-weight: 600; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-top: 10px; }
+  .pet { background: #fff; color: #1b1f3b; border-radius: 18px; padding: 6px 6px 10px; text-align: center; cursor: pointer; border: 4px solid var(--c); box-shadow: 0 5px 0 rgba(0,0,0,.2); }
+  .pet img { width: 100%; aspect-ratio: 1; display: block; background: radial-gradient(circle at 50% 70%, var(--bg), #fff 70%); border-radius: 12px; }
+  .pet b { display: block; font-size: 16px; } .pet span { font-size: 13px; color: var(--c); filter: brightness(.8); }
+  #viewer { position: fixed; inset: 0; background: rgba(10,14,40,.8); display: none; align-items: center; justify-content: center; z-index: 9; }
+  #viewer .box { background: #fff; border-radius: 24px; padding: 14px; width: min(520px, 94vw); color: #1b1f3b; text-align: center; }
+  #viewer canvas { width: 100%; height: 380px; border-radius: 16px; background: linear-gradient(#bfe6ff, #eaf7ff); touch-action: none; }
+  .row { display: flex; gap: 8px; justify-content: center; margin-top: 8px; flex-wrap: wrap; }
+  .chip { border: 0; padding: 6px 12px; border-radius: 99px; background: #eef0ff; font: inherit; cursor: pointer; color: #1b1f3b; }
+  .chip.on { background: #ffcc33; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🐾 Coleção de Pets</h1>
+  <div class="sub" id="sub"></div>
+  <div id="list"></div>
+</div>
+<div id="viewer"><div class="box"><canvas id="vc"></canvas><h2 id="vn" style="margin:8px 0 0"></h2><div id="vi"></div><div class="row" id="muts"></div><div class="row"><button class="chip" id="close">Fechar</button></div></div></div>
+<script type="importmap">{ "imports": { "three": "/vendor/three/build/three.module.js" } }</script>
+<script type="module">
+import * as THREE from 'three';
+import { BIOMES, PETS, RARITIES, MUTATIONS, EVENTS, petIncome } from '/shared/pets.js';
+import { makePet, petIcon } from '/petmodels.js';
+const fmt = (n) => (n >= 1e9 ? (n / 1e9).toFixed(1) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'K' : Math.round(n));
+document.getElementById('sub').textContent = `${BIOMES.length} biomas · ${PETS.length} pets (${BIOMES.map((b) => b.pets.length).join(' + ')}) — clique num pet para vê-lo em 3D`;
+const list = document.getElementById('list');
+{ // faixa de tiers de mutação
+  const sec = document.createElement('div'); sec.className = 'biome';
+  sec.innerHTML = '<h2>✨ Tiers de mutação <small>· mudam cor, material e efeitos · os 3 últimos só aparecem em eventos</small></h2>';
+  const grid = document.createElement('div'); grid.className = 'grid';
+  const demo = +(new URLSearchParams(location.search).get('demo') || 3);
+  MUTATIONS.forEach((m, i) => {
+    const d = document.createElement('div'); d.className = 'pet'; d.style.setProperty('--c', m.color); d.style.setProperty('--bg', m.color + '55');
+    const ev = EVENTS.find((e) => e.mut === i);
+    d.innerHTML = `<img><b>${m.name || 'Normal'}</b><span>×${m.mult} renda${ev ? ' · evento' : ''}</span>`;
+    d.querySelector('img').src = petIcon(demo, i, 200); d.onclick = () => openViewer(demo, i); grid.append(d);
+  });
+  sec.append(grid); list.append(sec);
+}
+const params = new URLSearchParams(location.search);
+BIOMES.forEach((b) => {
+  const sec = document.createElement('div'); sec.className = 'biome';
+  sec.innerHTML = `<h2>${b.icon} ${b.name} <small>· ${b.pets.length} pets · ovo 🪙 ${fmt(b.eggPrice)}</small></h2>`;
+  const grid = document.createElement('div'); grid.className = 'grid';
+  b.pets.forEach((t) => {
+    const p = PETS[t], r = RARITIES[p.rarity];
+    const d = document.createElement('div'); d.className = 'pet'; d.style.setProperty('--c', r.color); d.style.setProperty('--bg', r.color + '55');
+    d.innerHTML = `<img alt="${p.name}"><b>${p.name}</b><span>${r.name} · 🪙 ${fmt(petIncome(t))}/s</span>`;
+    d.querySelector('img').src = petIcon(t, 0, 200);
+    d.onclick = () => openViewer(t);
+    grid.append(d);
+  });
+  sec.append(grid); list.append(sec);
+});
+
+// visualizador 3D com órbita
+const vc = document.getElementById('vc'), viewer = document.getElementById('viewer');
+const rd = new THREE.WebGLRenderer({ canvas: vc, antialias: true, alpha: true });
+const sc = new THREE.Scene(); sc.add(new THREE.AmbientLight(0xffffff, 1.5)); const dl = new THREE.DirectionalLight(0xffffff, 2.2); dl.position.set(2, 3, 3); sc.add(dl);
+const cam = new THREE.PerspectiveCamera(32, 1, 0.1, 30);
+let cur = null, curType = 0, curMut = 0, yaw = 0.6, pitch = 0.25, dist = 2.7, drag = null, clock = 0, running = false;
+function setPet(t, m) { if (cur) sc.remove(cur); curType = t; curMut = m; cur = makePet(t, { mut: m }); sc.add(cur); const p = PETS[t], r = RARITIES[p.rarity]; document.getElementById('vn').textContent = p.name; document.getElementById('vn').style.color = r.color; document.getElementById('vi').textContent = `${BIOMES[p.biome].name} · ${r.name} · 🪙 ${fmt(petIncome(t, 0, m))}/s`;
+  document.querySelectorAll('#muts .chip').forEach((c, i) => c.classList.toggle('on', i === m)); }
+function openViewer(t, m = 0) { viewer.style.display = 'flex'; const w = vc.clientWidth, h = vc.clientHeight; rd.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); setPet(t, m); running = true; }
+document.getElementById('muts').innerHTML = MUTATIONS.map((m, i) => `<button class="chip" data-i="${i}">${m.name || 'Normal'}</button>`).join('');
+document.getElementById('muts').onclick = (e) => { const i = e.target.dataset.i; if (i !== undefined) setPet(curType, +i); };
+document.getElementById('close').onclick = () => { viewer.style.display = 'none'; running = false; };
+vc.onpointerdown = (e) => { drag = [e.clientX, e.clientY]; vc.setPointerCapture(e.pointerId); };
+vc.onpointermove = (e) => { if (!drag) return; yaw -= (e.clientX - drag[0]) * 0.01; pitch = Math.max(-0.2, Math.min(1.2, pitch + (e.clientY - drag[1]) * 0.01)); drag = [e.clientX, e.clientY]; };
+vc.onpointerup = () => (drag = null);
+vc.onwheel = (e) => { dist = Math.max(2, Math.min(7, dist + e.deltaY * 0.004)); e.preventDefault(); };
+function loop() { requestAnimationFrame(loop); if (!running || !cur) return; clock += 0.016; if (!drag) yaw += 0.006; cur.userData.tick(0.016, clock); cam.position.set(Math.sin(yaw) * Math.cos(pitch) * dist, 0.5 + Math.sin(pitch) * dist, Math.cos(yaw) * Math.cos(pitch) * dist); cam.lookAt(0, 0.46, 0); rd.render(sc, cam); }
+loop();
+if (params.get('pet')) openViewer(+params.get('pet'));
+window.__viewer = { openViewer, setPet };
+</script>
+</body>
+</html>
