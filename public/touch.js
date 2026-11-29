@@ -11,6 +11,7 @@ export function initTouch({ G, act, openMenu, S }) {
     <button class="tb big" id="tbJump">PULAR</button><button class="tb big" id="tbAct">ATACAR</button><button class="tb" id="tbPlace">COLOCAR</button><button class="tb" id="tbE">AÇÃO</button>
     <button class="tb sm" id="tbEmote">EMOTE</button><button class="tb sm sp" id="tbQ">SOLTAR</button><button class="tb sm sp" id="tbP">PETS</button><button class="tb sm sp" id="tbL">TRANCAR</button><button class="tb sm" id="tbCam">CÂMERA</button><button class="tb sm" id="tbR">VOLTAR</button>`;
   document.body.append(root);
+  const rot = document.createElement('div'); rot.id = 'rotate'; rot.innerHTML = '<b>Gire o celular</b><span>O jogo funciona melhor na horizontal</span>'; document.body.append(rot);
   const $ = (id) => root.querySelector('#' + id);
   const press = (code) => { dispatchEvent(new KeyboardEvent('keydown', { code, key: code })); dispatchEvent(new KeyboardEvent('keyup', { code, key: code })); };
   const hold = (el, on, off) => { const d = (e) => { e.preventDefault(); e.stopPropagation(); el.classList.add('on'); on(); }, u = (e) => { e.preventDefault(); el.classList.remove('on'); off?.(); }; el.addEventListener('touchstart', d, { passive: false }); el.addEventListener('touchend', u, { passive: false }); el.addEventListener('touchcancel', u, { passive: false }); };
@@ -49,6 +50,7 @@ export function initTouch({ G, act, openMenu, S }) {
   setInterval(() => {
     const on = G.inGame && document.getElementById('menu').classList.contains('hidden');
     root.classList.toggle('hidden', !on);
+    document.body.classList.toggle('playing', !!G.inGame);
     const lv = G.levelId; root.classList.toggle('lv-sp', lv === 'stealpet');
     $('tbR').style.display = lv === 'obby' ? '' : 'none';
     $('tbPlace').style.display = lv === 'bedwars' || lv === 'skywars' || lv === 'oneblock' ? '' : 'none';

@@ -209,3 +209,5 @@ body.touch #menu { overflow-y: auto; -webkit-overflow-scrolling: touch; touch-ac
 .prow .star { background: transparent; box-shadow: none; border: none; font-size: 24px; padding: 0 6px; color: #8b94bd; text-shadow: none; } .prow .star.on { color: #ffd23f; }
 #tbR { left: 12px; top: 64px; }
 .rbbar { height: 6px; margin-top: 4px; background: #2a2f55; border-radius: 99px; overflow: hidden; } .rbbar u { display: block; height: 100%; background: #9650d2; }
+#rotate { display: none; }
+@media (orientation: portrait) { body.touch.playing #rotate { display: flex; position: fixed; inset: 0; z-index: 50; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: rgba(11,13,26,.94); color: #fff; font-size: 30px; text-align: center; pointer-events: none; } body.touch.playing #rotate span { font-size: 18px; color: var(--muted); } }
