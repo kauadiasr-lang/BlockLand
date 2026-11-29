@@ -34,8 +34,9 @@ const coinsHtml = () => ic('coin') + '<span id="coinsVal">' + coins + '</span>';
 
 // ---------------- Three.js ----------------
 const canvas = $('view');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+const MOBILE = matchMedia('(pointer: coarse)').matches; // celular/tablet: menos pixels e sem antialias para manter a fluidez
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !MOBILE, powerPreference: 'high-performance' });
+renderer.setPixelRatio(MOBILE ? Math.min(devicePixelRatio, 1) : Math.min(devicePixelRatio, 1.5));
 const scene = new THREE.Scene();
 const HORIZON = new THREE.Color('#cfe8ff');
 scene.background = HORIZON.clone();
