@@ -256,3 +256,5 @@ body.touch #menu { overflow-y: auto; -webkit-overflow-scrolling: touch; touch-ac
   body.touch #thiefArrow { top: 30%; }
   body.touch #subText { display: block; max-width: 60vw; white-space: normal; line-height: 1.1; font-size: 13px; }
 }
+
+@media (max-height:460px){ body.touch #shop, body.touch #petsPanel, body.touch #trade { top:54%; width:min(560px,70vw); max-height:84vh; padding:8px 12px; font-size:13px } body.touch #shop h2, body.touch #petsPanel h2, body.touch #trade h2 { font-size:20px; margin:0 0 6px } body.touch #petsPanel h2 small { font-size:12px } }
