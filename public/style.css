@@ -236,3 +236,23 @@ body.touch #menu { overflow-y: auto; -webkit-overflow-scrolling: touch; touch-ac
 }
 @media (max-height: 400px) { .logo .l1 { font-size: 24px; } .logo .l2 { font-size: 28px; } .who .whoimg { height: 28px; } .hero-card > img { height: 70px; } }
 @media (max-width: 560px) { .hero-card { flex-direction: column; align-items: stretch; } .hero-card > img { align-self: center; height: 84px; } .hero-form { min-width: 0; } .hero-form input, .hero-form .btn { max-width: 100%; box-sizing: border-box; } }
+
+/* ---------- HUD compacto no celular deitado: nada por cima dos botões de toque ---------- */
+@media (max-height: 460px) {
+  body.touch #teamsBar { top: 112px; left: 12px; transform: scale(.6); transform-origin: top left; }
+  body.touch .qrow, body.touch .mhead { display: none; }
+  body.touch #top { transform: translateX(-50%) scale(.68); transform-origin: top center; top: 4px; }
+  body.touch #eventChip { top: 62px; transform: translateX(-50%) scale(.7); transform-origin: top center; }
+  body.touch #coinsHud { top: 10px; right: 76px; font-size: 17px; padding: 3px 10px 3px 8px; } body.touch #coinsHud small { font-size: 12px; }
+  body.touch #toast { top: 58px; font-size: 14px; padding: 4px 12px; max-width: 52vw; }
+  body.touch #prompt { top: 68%; font-size: 15px; padding: 3px 12px; border-width: 3px; max-width: 46vw; }
+  body.touch #banner { font-size: 34px; top: 16%; }
+  body.touch #killfeed { top: 56px; right: 12px; font-size: 12px; max-width: 34vw; }
+  body.touch #inspect { display: none; }
+  body.touch #chat { left: 170px; bottom: 8px; width: 36vw; font-size: 12px; } body.touch #chatlog { max-height: 56px; }
+  body.touch #hatch { transform: translate(-50%, -50%) scale(.55); top: 40%; }
+  body.touch #board { top: 56px; right: 70px; transform: scale(.7); transform-origin: top right; }
+  body.touch #stats, body.touch #hotbar { transform-origin: bottom center; }
+  body.touch #thiefArrow { top: 30%; }
+  body.touch #subText { display: block; max-width: 60vw; white-space: normal; line-height: 1.1; font-size: 13px; }
+}

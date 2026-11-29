@@ -344,7 +344,7 @@ export function createStealPet(ctx) {
   function tips() {
     let seen = false; try { seen = localStorage.getItem('sp_tips') === '1'; localStorage.setItem('sp_tips', '1'); } catch { /* ignora */ }
     if (seen) return;
-    [['Compre pets na esteira do centro (E) ou choque ovos nas bancas', 1500], ['Leve o pet até a sua base: ele rende moedas sozinho!', 7000], ['P abre seus pets, renascimento e capas · L tranca a base', 13000], ['Cuidado: outros jogadores podem roubar seus pets (segure E)', 19000]].forEach(([t, ms]) => setTimeout(() => toast(t, 5200), ms));
+    [['Compre pets na esteira do centro (E) ou choque ovos nas bancas', 1500], ['Leve o pet até a sua base: ele rende moedas sozinho!', 7000], ['P abre seus pets, renascimento e capas · L tranca a base', 13000], ['Cuidado: outros jogadores podem roubar seus pets (segure E)', 19000]].forEach(([t, ms]) => setTimeout(() => { if (G.levelId === 'stealpet') toast(t, 5200); }, ms)); // não mostra dicas do Steal a Pet depois de trocar de modo
   }
   const dexBiomesOf = (q) => (q.dex && q.dex.length === PETS.length ? BIOMES.filter((b) => b.pets.every((t) => q.dex[t] === '1')).length : 0);
   // cartão de inspeção: aponte a mira para um pet (da base ou da esteira) para ver os detalhes
@@ -423,7 +423,7 @@ export function createStealPet(ctx) {
     const rows = [...room.state.players.entries()].sort((a, b) => b[1].coins - a[1].coins).slice(0, 5).map(([id, q], i) => `<div class="rankrow ${id === room.sessionId ? 'me' : ''}"><small>${i + 1}</small>${esc(q.name)}${q.rebirths ? ` <small>R${q.rebirths}</small>` : ''}<b>${fmt(q.coins)}</b></div>`).join('');
     let qs = []; try { qs = JSON.parse(me.quests || '[]'); } catch { qs = []; }
     const qh = qs.map(([nm, pr, goal, rw]) => `<div class="qrow"><span>${esc(nm)}</span><i><u style="width:${Math.min(100, (pr / goal) * 100).toFixed(0)}%"></u></i><small>${fmt(pr)}/${fmt(goal)} · +${fmt(rw)}</small></div>`).join('');
-    const rk = `<div class="bwhead" style="font-size:18px">RANKING</div>${rows}<div class="bwhead" style="font-size:18px;margin-top:8px">MISSÕES</div>${qh}`; if (S.rankHtml !== rk) { S.rankHtml = rk; $('teamsBar').innerHTML = rk; }
+    const rk = `<div class="bwhead" style="font-size:18px">RANKING</div>${rows}<div class="bwhead mhead" style="font-size:18px;margin-top:8px">MISSÕES</div>${qh}`; if (S.rankHtml !== rk) { S.rankHtml = rk; $('teamsBar').innerHTML = rk; }
     const arrow = $('thiefArrow'), th = me.stolenBy;
     if (th) { const hp = holderPos(room, th); if (hp) { const ang = Math.atan2(-(hp.x - G.body.x), -(hp.z - G.body.z)) - G.yaw; arrow.classList.remove('hidden'); arrow.firstElementChild.style.transform = `rotate(${(-ang * 180 / Math.PI).toFixed(0)}deg)`; } } else arrow.classList.add('hidden');
     const ownedN = [...room.state.pets.values()].filter((p) => p.owner === room.sessionId).length;
