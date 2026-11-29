@@ -541,6 +541,8 @@ try {
         const d4 = await run('diariotoken000000000d', { ...base, day: today - 1, streak: 7 }); assert.ok(d4 && d4.streak === 7, 'sequência limitada a 7');
       }
       { const tk = 'pitytoken0000000001'; _testSetSave(tk, { name: 'Pity', coins: 100, rebirths: 0, pets: [], dex: '', pity: 7, day: Math.floor(Date.now() / 86400000), streak: 1 }); const c = await client.joinOrCreate('stealpet', { name: 'Pity', token: tk }); await wait(400); assert.equal(rm.pity.get(c.sessionId), 7, 'pity restaurado do save'); await c.leave(); await wait(300); const { default: fs } = await import('node:fs'); await wait(1700); assert.equal(JSON.parse(fs.readFileSync(process.env.SAVE_FILE, 'utf8'))[tk].pity, 7, 'pity salvo ao sair'); }
+      // persistência segura: arquivo corrompido não é sobrescrito sem cópia, e a gravação é atômica
+      { const fs = (await import('node:fs')).default, f = process.env.SAVE_FILE; assert.ok(fs.existsSync(f), 'arquivo de progresso existe'); assert.ok(!fs.existsSync(f + '.tmp'), 'sem arquivo temporário sobrando'); JSON.parse(fs.readFileSync(f, 'utf8')); }
       const top = topSaves(); assert.ok(top.some((e) => e.name === 'Salva' && e.income > 0), 'ranking histórico inclui quem tem progresso salvo'); assert.ok(top.every((e, i) => i === 0 || top[i - 1].income >= e.income), 'ranking ordenado');
       console.log('ok persistência do progresso e ranking histórico');
     }

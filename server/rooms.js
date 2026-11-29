@@ -659,8 +659,22 @@ const SP = {
 // ---- Persistência do Steal a Pet: progresso salvo por "token" anônimo do navegador (arquivo JSON local) ----
 const saveFile = () => process.env.SAVE_FILE || new URL('../data/stealpet-saves.json', import.meta.url).pathname;
 let saves = null, saveTimer = null;
-const loadSaves = () => { if (saves) return saves; try { saves = JSON.parse(fs.readFileSync(saveFile(), 'utf8')); } catch { saves = {}; } return saves; };
-const flushSaves = () => { saveTimer = null; try { fs.mkdirSync(path.dirname(saveFile()), { recursive: true }); fs.writeFileSync(saveFile(), JSON.stringify(saves)); } catch { /* disco indisponível: ignora */ } };
+const MAX_SAVES = 5000; // limite de perfis guardados (tokens anônimos): evita crescimento infinito do arquivo
+const loadSaves = () => {
+  if (saves) return saves;
+  try { saves = JSON.parse(fs.readFileSync(saveFile(), 'utf8')); }
+  catch (e) { saves = {}; if (e.code !== 'ENOENT') { try { fs.renameSync(saveFile(), saveFile() + '.corrompido-' + Date.now()); } catch { /* ok */ } console.error('Arquivo de progresso ilegível; guardei uma cópia e comecei vazio.'); } } // nunca sobrescreve um arquivo corrompido sem guardar cópia
+  return saves;
+};
+const flushSaves = () => {
+  saveTimer = null;
+  try {
+    const keys = Object.keys(saves);
+    if (keys.length > MAX_SAVES) keys.sort((a, b) => (saves[a].at || 0) - (saves[b].at || 0)).slice(0, keys.length - MAX_SAVES).forEach((k) => delete saves[k]); // descarta os mais antigos
+    fs.mkdirSync(path.dirname(saveFile()), { recursive: true });
+    const tmp = saveFile() + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(saves)); fs.renameSync(tmp, saveFile()); // escrita atômica: uma queda no meio não corrompe o arquivo
+  } catch { /* disco indisponível: ignora */ }
+};
 const writeSaves = () => { if (!saveTimer) saveTimer = setTimeout(flushSaves, 1500); };
 export const flushSavesNow = () => { if (saves) flushSaves(); };
 export const _testSetSave = (t, o) => { loadSaves()[t] = o; }; // só para testes

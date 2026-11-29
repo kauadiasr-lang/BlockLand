@@ -3,3 +3,5 @@ data/
 prints/
 dist/
 *.log
+*.corrompido-*
+*.tmp

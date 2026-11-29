@@ -219,6 +219,12 @@ Qualquer hospedagem que rode Node com WebSocket serve (Render, Railway, Fly.io, 
 ## Verificações
 `npm run check` (sintaxe + arquivos essenciais), `npm test` (testes de regras + fuzz), `npm run e2e` (navegador com Playwright; opcional) — ver as seções acima.
 
+## Persistência do progresso (Steal a Pet) — leia antes de hospedar
+- **Onde fica:** `data/stealpet-saves.json` (ou o caminho em `SAVE_FILE`). Um perfil por token anônimo do navegador: moedas, renascimentos, pets, coleção, missões, Fábrica, pity e recompensa diária.
+- **Quando grava:** a cada 20s por jogador, quando o jogador sai e ao receber SIGTERM/SIGINT (desligamento normal). A gravação é atômica (arquivo temporário + renomear) e há limite de 5000 perfis (os mais antigos saem). Se o arquivo estiver corrompido, ele é guardado como `*.corrompido-<hora>` e o servidor começa vazio, sem apagar nada.
+- **Render gratuito: o disco é efêmero.** O progresso **é perdido** quando o serviço dorme (~15 min sem uso), reinicia ou faz novo deploy. Para guardar de verdade é preciso um disco persistente pago (`SAVE_FILE` apontando para ele) ou migrar para um banco (PostgreSQL). Isso não foi feito para o primeiro teste.
+- Os outros modos não guardam nada: uma rodada em andamento se perde se o servidor reiniciar.
+
 ## Avisos conhecidos
 - `npm audit` aponta vulnerabilidades em dependências transitivas do Colyseus (ex.: `nanoid`); não afetam o uso normal em teste, mas revise antes de produção.
 - Não foi jogado com várias pessoas reais; equilíbrio calibrado por simulação.
