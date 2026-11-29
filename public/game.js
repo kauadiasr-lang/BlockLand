@@ -236,6 +236,7 @@ async function connect(roomName) {
     G.room = room; G.retry = 0;
     setupWorld(roomName);
     const sp = G.meta.spawn; G.body = newBody(sp); G.yaw = 0; G.pitch = 0;
+    if (G.meta.block) { const bl = G.meta.block; G.yaw = Math.atan2(-(bl.x + 0.5 - sp.x), -(bl.z + 0.5 - sp.z)); G.pitch = -0.35; }
     if (roomName === 'stealpet') SP.attach(room); else { $('coinsHud').innerHTML = coinsHtml(); renderCoins(); }
     $('modeName').textContent = LEVELS[roomName].name;
     $('chatlog').innerHTML = ''; $('results').classList.add('hidden'); closeShop();
