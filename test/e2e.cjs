@@ -14,6 +14,16 @@ const port = 2688;
     p.on('pageerror', (e) => errs.push('PAGEERR ' + e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 160)); });
     await p.goto(`http://localhost:${port}/`); await p.waitForTimeout(2500);
     await p.fill('#nameIn', 'Teste');
+    // texturas: blocos opacos não podem ter pixels transparentes (buracos); só vidro, flores, mato e folhagem são vazados de propósito
+    const holes = await p.evaluate(async () => {
+      const T = await import('/textures.js'), BL = await import('/shared/blocks.js'), c = T.makeAtlas().image, g = c.getContext('2d');
+      const allowed = new Set(); Object.values(BL.BLOCKS).forEach((b) => { if (b.transparent || b.cross) b.tex.forEach((n) => allowed.add(n)); });
+      const bad = []; T.TEX_NAMES.forEach((n, i) => { const base = n.replace(/_\d$/, ''); if (allowed.has(n) || allowed.has(base)) return;
+        const d = g.getImageData((i % T.GRID) * T.TILE, Math.floor(i / T.GRID) * T.TILE, T.TILE, T.TILE).data; let k = 0; for (let j = 3; j < d.length; j += 4) if (d[j] < 250) k++; if (k) bad.push(`${n}:${k}`); });
+      return bad;
+    });
+    if (holes.length) errs.push('texturas opacas com buracos transparentes: ' + holes.join(', '));
+    console.log(`  texturas opacas sem buracos: ${holes.length ? 'FALHOU ' + holes.join(', ') : 'ok'}`);
     for (const mode of ['hub', 'obby', 'bedwars', 'stealpet', 'murder', 'skywars', 'oneblock']) {
       await p.evaluate((m) => __game.connect(m), mode); await p.waitForTimeout(3500);
       await p.evaluate(() => { __game.inGame = true; });

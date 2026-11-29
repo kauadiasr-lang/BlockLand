@@ -35,7 +35,10 @@ function makeNoise(seed, cells) {
 
 class Tile {
   constructor(seed) { this.d = new Uint8ClampedArray(TILE * TILE * 4); this.r = mulberry(seed); this.seed = seed; }
-  put(x, y, c, a = 255) { x = ((x % TILE) + TILE) % TILE; y = ((y % TILE) + TILE) % TILE; const i = (y * TILE + x) * 4; this.d[i] = clamp(c[0]); this.d[i + 1] = clamp(c[1]); this.d[i + 2] = clamp(c[2]); this.d[i + 3] = a; }
+  put(x, y, c, a = 255) { x = ((x % TILE) + TILE) % TILE; y = ((y % TILE) + TILE) % TILE; const i = (y * TILE + x) * 4; if (a < 255 && this.d[i + 3] === 255) { // sobre um pixel já opaco: MISTURA (rachaduras, brilhos), em vez de gravar o alpha e abrir um buraco no bloco
+      const k = a / 255; this.d[i] = clamp(this.d[i] + (c[0] - this.d[i]) * k); this.d[i + 1] = clamp(this.d[i + 1] + (c[1] - this.d[i + 1]) * k); this.d[i + 2] = clamp(this.d[i + 2] + (c[2] - this.d[i + 2]) * k); return;
+    }
+    this.d[i] = clamp(c[0]); this.d[i + 1] = clamp(c[1]); this.d[i + 2] = clamp(c[2]); this.d[i + 3] = a; }
   get(x, y) { x = ((x % TILE) + TILE) % TILE; y = ((y % TILE) + TILE) % TILE; const i = (y * TILE + x) * 4; return [this.d[i], this.d[i + 1], this.d[i + 2], this.d[i + 3]]; }
   fill(fn) { for (let y = 0; y < TILE; y++) for (let x = 0; x < TILE; x++) { const c = fn(x, y); if (c) this.put(x, y, c, c[3] ?? 255); } }
   rect(x, y, w, h, c, a = 255) { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.put(x + i, y + j, c, a); }
