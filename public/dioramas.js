@@ -51,6 +51,35 @@ const SCENES = {
     for (let i = 0; i < 4; i++) w.set(12, 12 + i, -8, B.LOG);
     return { c: [2, 9, -2], d: 50, dir: [0.8, 0.62, 1] };
   },
+  skywars(w, extra) {
+    island(w, 0, 0, 8, 5, 5); island(w, 12, -8, 8, 3, 4); island(w, -11, -7, 8, 3, 4);
+    // baús e pontes de lã entre as ilhas
+    w.set(-2, 8, 1, B.CHEST); w.set(1, 8, -2, B.CHEST); w.set(12, 8, -8, B.CHEST); w.set(-11, 8, -7, B.CHEST);
+    for (let i = 0; i < 5; i++) { w.set(5 + i, 7, -2 - i, B.WOOL_BLUE); w.set(-5 - i, 7, -2 - i * 0.8 | 0, B.WOOL_RED); }
+    tree(w, 3, 8, 2); tree(w, 12, 8, -9);
+    const sw = new THREE.Group(); const bl = new THREE.Mesh(new THREE.BoxGeometry(0.25, 3, 0.25), new THREE.MeshBasicMaterial({ color: 0x59e3ee })); const gd = new THREE.Mesh(new THREE.BoxGeometry(1, 0.25, 0.3), new THREE.MeshBasicMaterial({ color: 0x8a5a2b })); gd.position.y = -1.4; sw.add(bl, gd); sw.position.set(0, 14, 1); sw.rotation.z = 0.5; extra.push(sw);
+    return { c: [1, 8, -3], d: 36, dir: [0.7, 0.6, 1] };
+  },
+  murder(w, extra) {
+    for (let dx = -8; dx <= 8; dx++) for (let dz = -8; dz <= 8; dz++) { const d = Math.hypot(dx, dz); if (d > 8.2) continue; w.set(dx, 7, dz, d < 3 ? B.COBBLE : (Math.abs(dx) <= 1 || Math.abs(dz) <= 1) ? B.PATH : B.GRASS); }
+    const house = (cx, cz, col) => { for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) { const e = Math.abs(dx) === 2 || Math.abs(dz) === 2; for (let y = 8; y < 11; y++) if (e && !(dz === 2 && Math.abs(dx) <= 0 && y < 10)) w.set(cx + dx, y, cz + dz, Math.abs(dx) === 2 && Math.abs(dz) === 2 ? B.LOG : B.PLANKS); w.set(cx + dx, 11, cz + dz, B.WOOL_WHITE); if (Math.abs(dx) < 2 && Math.abs(dz) < 2) w.set(cx + dx, 12, cz + dz, col); } };
+    house(-5, -4, B.WOOL_PURPLE); house(5, -4, B.WOOL_RED);
+    w.set(0, 8, 0, B.WATER); w.set(1, 8, 0, B.STONE_BRICK); w.set(-1, 8, 0, B.STONE_BRICK); w.set(0, 8, 1, B.STONE_BRICK); w.set(0, 8, -1, B.STONE_BRICK);
+    w.set(-1, 8, 5, B.LAMP); w.set(2, 8, 4, B.PLANKS); w.set(2, 9, 4, B.PLANKS);
+    // faca e chapéu de detetive
+    const kn = new THREE.Group(); const bl = new THREE.Mesh(new THREE.BoxGeometry(0.3, 3.4, 0.15), new THREE.MeshBasicMaterial({ color: 0xe8ecf5 })); const gd = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.25, 0.3), new THREE.MeshBasicMaterial({ color: 0x7a2a3a })); gd.position.y = -1.7; const gr = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1, 0.3), new THREE.MeshBasicMaterial({ color: 0x3a2418 })); gr.position.y = -2.4; kn.add(bl, gd, gr); kn.position.set(-1, 15, 4); kn.rotation.z = -0.5; extra.push(kn);
+    const hat = new THREE.Group(); const brim = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 1.8, 0.2, 22), new THREE.MeshBasicMaterial({ color: 0x2a2438 })), crown = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.15, 1.1, 22), new THREE.MeshBasicMaterial({ color: 0x2a2438 })); crown.position.y = 0.6; hat.add(brim, crown); hat.position.set(5.5, 14, 2); hat.rotation.z = 0.25; extra.push(hat);
+    return { c: [0, 9, -1], d: 36, dir: [0.6, 0.65, 1] };
+  },
+  oneblock(w, extra) {
+    for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) { if (Math.hypot(dx, dz) > 3.6) continue; w.set(dx, 7, dz, B.GRASS); w.set(dx, 6, dz, B.DIRT); w.set(dx, 5, dz, B.STONE); if (Math.hypot(dx, dz) < 2.4) w.set(dx, 4, dz, B.STONE); }
+    w.set(0, 8, 0, B.GRASS); w.set(0, 9, 0, B.DIRT); // o bloco mágico (2 camadas para destacar)
+    w.set(2, 8, 1, B.LOG); w.set(2, 9, 1, B.LOG); w.set(-2, 8, -1, B.STONE); w.set(-2, 8, 0, B.IRON); w.set(1, 8, -2, B.DIAMOND); w.set(-1, 8, 2, B.GOLD);
+    // partículas de blocos subindo + picareta
+    [[B.GOLD, -1, 12, 0], [B.EMERALD, 2, 13, -1], [B.DIAMOND, 0, 15, 1]].forEach(([id, x, y, z]) => w.set(x, y, z, id));
+    const pk = new THREE.Group(); const hd = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.5, 0.5), new THREE.MeshBasicMaterial({ color: 0xd8dde8 })); hd.position.y = 1.5; const st = new THREE.Mesh(new THREE.BoxGeometry(0.35, 3.4, 0.35), new THREE.MeshBasicMaterial({ color: 0x8a5a2b })); pk.add(hd, st); pk.position.set(4, 10, 2); pk.rotation.z = -0.6; extra.push(pk);
+    return { c: [0.5, 9, 0], d: 26, dir: [0.6, 0.55, 1] };
+  },
   stealpet(w, extra) {
     for (let dx = -6; dx <= 6; dx++) for (let dz = -6; dz <= 6; dz++) { w.set(dx, 7, dz, B.PLANKS); if (Math.abs(dx) === 6 || Math.abs(dz) === 6) if (!(dz === 6 && Math.abs(dx) <= 1)) w.set(dx, 8, dz, B.WOOL_ORANGE); }
     [[-3, -2], [0, -2], [3, -2], [-3, 2], [3, 2]].forEach(([x, z]) => w.set(x, 7, z, B.WOOL_WHITE));
