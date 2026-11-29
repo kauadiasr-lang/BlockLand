@@ -63,9 +63,10 @@ const act = (i) => {
 };
 const ev = { roubos: 0, trocas: 0, fusoes: 0, armadilhas: 0, caixas: 0, renasc: 0 }; const ob = rm.broadcast.bind(rm); rm.broadcast = (ty, m) => { if (ty === 'chat') { const x = m.text || ''; if (x.includes('roubou')) ev.roubos++; else if (x.includes('fizeram uma troca')) ev.trocas++; else if (x.includes('fundiu')) ev.fusoes++; else if (x.includes('armadilha')) ev.armadilhas++; else if (x.includes('caixa misteriosa e ganhou')) ev.caixas++; else if (x.includes('renasceu')) ev.renasc++; } return ob(ty, m); };
 rm.spawnDivine?.(); rm.spawnCrate?.();
-let t = 0; const iv = setInterval(() => { for (let k = 0; k < 6; k++) act(rnd(N)); }, 120); const chk = setInterval(() => { t++; check(t); }, 1000);
+const mem0 = process.memoryUsage().heapUsed; let t = 0; const iv = setInterval(() => { for (let k = 0; k < 6; k++) act(rnd(N)); }, 120); const chk = setInterval(() => { t++; check(t); }, 1000);
 await new Promise((r) => setTimeout(r, secs * 1000)); clearInterval(iv); clearInterval(chk); check(t + 1);
 const pets = rm.state.pets.size; let rb = 0; rm.state.players.forEach((p) => { rb += p.rebirths; });
+console.log(`memória: ${(mem0 / 1e6).toFixed(0)} MB -> ${(process.memoryUsage().heapUsed / 1e6).toFixed(0)} MB (heap)`);
 console.log('eventos:', JSON.stringify(ev), 'pets criados:', rm.nextPet - 1);
 console.log(`soak: ${secs}s, ${N} jogadores, ${pets} pets no fim, renascimentos totais ${rb}, ofertas ${rm.state.offers.size}, trocas abertas ${rm.trades.size}`);
 if (bad.length) { console.error('PROBLEMAS (' + bad.length + '):\n' + [...new Set(bad)].slice(0, 12).join('\n')); process.exit(1); }
