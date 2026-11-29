@@ -287,3 +287,12 @@ Variáveis: `ADMIN_PASSWORD_HASH`, `ADMIN_SETUP_CODE`, `ADMIN_FILE`, `MAPS_FILE`
 - A **caixa misteriosa** agora aparece na praça comprida, ao lado da esteira. A **oferta divina** entra pelo portal como as outras (dura o percurso inteiro, ~34 s).
 - Testes: `node test/run.js` verifica a planta (8 casas, 4 por lado, viradas para a esteira, espaçamento igual, portais simétricos, esteira desimpedida e com chão, caminho livre até cada casa) e o movimento reto, a velocidade constante e o sumiço do pet no portal de saída.
 - **O que não deu para medir no Meeland**: dimensões exatas em blocos, velocidade da esteira e o comportamento dos portais (só li os nomes e as posições dos objetos da cena e vi capturas de tela; não copiei nenhum conteúdo deles).
+
+## Skins: costas e laterais próprias (revisão)
+O tronco usava uma única textura nas 6 faces: o bolso e os cordões do moletom, o escudo da camisa de time e o peitoral da armadura apareciam **clonados nas costas** (e espremidos nas laterais). Agora frente, costas e laterais são desenhadas separadas (`torsoTexture(L, face)` em `public/avatar.js`):
+- **Moletom**: frente com bolso canguru e cordões; costas lisas, com sombra do capuz e costura central; laterais lisas.
+- **Camisa de time**: escudo no peito; costas com a faixa do nome e um **número grande** (depende das cores); frisos nas laterais.
+- **Armadura**: peitoral na frente; **espinha e placas** nas costas.
+- **Macacão**: peitilho com bolso na frente; **alças cruzadas** nas costas, sem bolso.
+- **Camiseta lisa e listrada** (simétricas) continuam iguais em volta.
+Há teste automático no `npm run e2e` (frente ≠ costas e frente ≠ lateral nos 4 modelos não simétricos).

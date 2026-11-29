@@ -55,29 +55,48 @@ function faceTexture(L) {
     if (L.fc === 3) { g.fillRect(14, 23, 4, 4); } else if (L.fc === 4) { g.fillRect(12, 25, 8, 1); } else if (L.fc === 1) { g.fillRect(11, 23, 10, 1); g.fillRect(12, 24, 8, 2); } else { g.fillRect(12, 24, 8, 1); g.fillRect(11, 23, 1, 1); g.fillRect(20, 23, 1, 1); }
   }, 'f' + L.sk + L.ey + L.fc);
 }
-function torsoTexture(L) {
+// Textura do tronco por FACE: frente, costas e laterais são desenhadas separadas (antes a mesma imagem ia nas 6 faces, e o bolso e os
+// cordões do moletom apareciam também nas costas e espremidos nas laterais). Só os modelos simétricos (lisa, listrada) repetem.
+export function torsoTexture(L, face = 'front') {
   const sh = (c, k) => { const n = parseInt(c.slice(1), 16); const v = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((x) => Math.max(0, Math.min(255, Math.round(x * k)))); return `rgb(${v})`; };
+  // dígitos 3x5 para o número da camisa de time (nas costas)
+  const DIG = { 0: ['111', '101', '101', '101', '111'], 1: ['010', '110', '010', '010', '111'], 2: ['111', '001', '111', '100', '111'], 3: ['111', '001', '111', '001', '111'], 4: ['101', '101', '111', '001', '001'], 5: ['111', '100', '111', '001', '111'], 6: ['111', '100', '111', '101', '111'], 7: ['111', '001', '010', '010', '010'], 8: ['111', '101', '111', '101', '111'], 9: ['111', '101', '111', '001', '111'] };
   return canvasTex(32, 32, (g) => {
     g.fillStyle = L.tc; g.fillRect(0, 0, 32, 32);
-    if (L.tp === 1) { g.fillStyle = L.t2; for (let y = 2; y < 32; y += 8) g.fillRect(0, y, 32, 4); }
-    else if (L.tp === 2) { g.fillStyle = sh(L.tc, 0.78); g.fillRect(6, 20, 20, 9); g.fillStyle = L.t2; g.fillRect(12, 2, 1, 9); g.fillRect(19, 2, 1, 9); }
-    else if (L.tp === 3) { g.fillStyle = L.t2; g.fillRect(0, 0, 32, 3); g.fillRect(0, 29, 32, 3); g.fillStyle = L.t2; const cx = 16, cy = 15; g.fillRect(cx - 1, cy - 5, 3, 11); g.fillRect(cx - 5, cy - 1, 11, 3); g.fillRect(cx - 3, cy - 3, 7, 7); g.fillStyle = L.tc; g.fillRect(cx - 1, cy - 2, 3, 5); g.fillRect(cx - 2, cy - 1, 5, 3); }
-    else if (L.tp === 4) { g.fillStyle = L.t2; g.fillRect(2, 2, 28, 28); g.fillStyle = L.tc; g.fillRect(4, 4, 24, 24); g.fillStyle = sh(L.t2, 1.1); g.fillRect(14, 4, 4, 24); g.fillStyle = L.t2; for (const [x, y] of [[5, 5], [25, 5], [5, 25], [25, 25]]) g.fillRect(x, y, 2, 2); }
-    else if (L.tp === 5) { g.fillStyle = L.t2; g.fillRect(0, 12, 32, 20); g.fillStyle = L.tc; g.fillRect(6, 0, 4, 12); g.fillRect(22, 0, 4, 12); g.fillStyle = '#ffd23f'; g.fillRect(7, 12, 2, 2); g.fillRect(23, 12, 2, 2); g.fillStyle = sh(L.t2, 0.8); g.fillRect(11, 17, 10, 7); }
+    const front = face === 'front', back = face === 'back', side = face === 'side';
+    if (L.tp === 1) { g.fillStyle = L.t2; for (let y = 2; y < 32; y += 8) g.fillRect(0, y, 32, 4); } // listrada: simétrica, igual em volta
+    else if (L.tp === 2) { // moletom
+      if (front) { g.fillStyle = sh(L.tc, 0.78); g.fillRect(6, 20, 20, 9); g.fillStyle = L.t2; g.fillRect(12, 2, 1, 9); g.fillRect(19, 2, 1, 9); } // bolso canguru e cordões
+      else if (back) { g.fillStyle = sh(L.tc, 0.9); g.fillRect(0, 0, 32, 5); g.fillStyle = sh(L.tc, 0.85); g.fillRect(15, 5, 2, 25); } // sombra do capuz e costura central: liso, sem bolso nem cordão
+      else { g.fillStyle = sh(L.tc, 0.9); g.fillRect(0, 0, 32, 4); } // laterais lisas
+    } else if (L.tp === 3) { // camisa de time
+      g.fillStyle = L.t2; g.fillRect(0, 0, 32, 3); g.fillRect(0, 29, 32, 3);
+      if (front) { const cx = 16, cy = 15; g.fillRect(cx - 1, cy - 5, 3, 11); g.fillRect(cx - 5, cy - 1, 11, 3); g.fillRect(cx - 3, cy - 3, 7, 7); g.fillStyle = L.tc; g.fillRect(cx - 1, cy - 2, 3, 5); g.fillRect(cx - 2, cy - 1, 5, 3); } // escudo no peito
+      else if (back) { g.fillRect(9, 7, 14, 2); const n = String((Math.abs(parseInt(L.tc.slice(1), 16) + parseInt(L.t2.slice(1), 16)) % 90) + 10); // nome + número grande (depende das cores)
+        n.split('').forEach((d, k) => DIG[d].forEach((row, y) => row.split('').forEach((b, x) => { if (b === '1') g.fillRect(8 + k * 9 + x * 3, 12 + y * 3, 3, 3); }))); }
+    } else if (L.tp === 4) { // armadura
+      if (front) { g.fillStyle = L.t2; g.fillRect(2, 2, 28, 28); g.fillStyle = L.tc; g.fillRect(4, 4, 24, 24); g.fillStyle = sh(L.t2, 1.1); g.fillRect(14, 4, 4, 24); g.fillStyle = L.t2; for (const [x, y] of [[5, 5], [25, 5], [5, 25], [25, 25]]) g.fillRect(x, y, 2, 2); }
+      else if (back) { g.fillStyle = L.t2; g.fillRect(2, 2, 28, 28); g.fillStyle = L.tc; g.fillRect(4, 4, 24, 24); g.fillStyle = sh(L.t2, 0.8); g.fillRect(15, 4, 2, 24); for (let y = 7; y < 26; y += 5) g.fillRect(11, y, 10, 2); g.fillStyle = L.t2; for (const [x, y] of [[6, 6], [24, 6], [6, 24], [24, 24]]) g.fillRect(x, y, 2, 2); } // espinha e placas
+      else { g.fillStyle = L.t2; g.fillRect(0, 2, 32, 2); g.fillRect(0, 28, 32, 2); }
+    } else if (L.tp === 5) { // macacão
+      g.fillStyle = L.t2; g.fillRect(0, 12, 32, 20);
+      if (front) { g.fillStyle = L.tc; g.fillRect(6, 0, 4, 12); g.fillRect(22, 0, 4, 12); g.fillStyle = '#ffd23f'; g.fillRect(7, 12, 2, 2); g.fillRect(23, 12, 2, 2); g.fillStyle = sh(L.t2, 0.8); g.fillRect(11, 17, 10, 7); }
+      else if (back) { g.fillStyle = sh(L.tc, 0.85); for (let k = 0; k < 12; k++) { g.fillRect(Math.round(6 + k * 1.33), k, 4, 1); g.fillRect(Math.round(22 - k * 1.33), k, 4, 1); } g.fillStyle = '#ffd23f'; g.fillRect(7, 12, 2, 2); g.fillRect(23, 12, 2, 2); } // alças cruzadas nas costas, sem bolso
+    }
     g.fillStyle = 'rgba(0,0,0,.08)'; g.fillRect(0, 30, 32, 2);
-  }, 't' + L.tp + L.tc + L.t2);
+  }, `t${face}${L.tp}${L.tc}${L.t2}`);
 }
 
 // Personagem em blocos com articulações, totalmente guiado por `look`. Frente = -z local.
 export function makeAvatar({ name = '', look = null, skin = null, nameColor = '#fff', npc = false } = {}) {
   const L = sanitizeLook(look || (typeof skin === 'number' ? PRESETS[skin % PRESETS.length].look : DEFAULT_LOOK));
   const group = new THREE.Group();
-  const skinM = mat(L.sk), hairM = mat(L.hc), pantsM = mat(L.bc), shoeM = mat(L.sh), shirtM = new THREE.MeshLambertMaterial({ map: torsoTexture(L) });
+  const skinM = mat(L.sk), hairM = mat(L.hc), pantsM = mat(L.bc), shoeM = mat(L.sh), shirtM = new THREE.MeshLambertMaterial({ map: torsoTexture(L, 'front') }), backM = new THREE.MeshLambertMaterial({ map: torsoTexture(L, 'back') }), sideM = new THREE.MeshLambertMaterial({ map: torsoTexture(L, 'side') }), topM = mat(L.tc);
   const sleeveM = mat(L.tp === 1 || L.tp === 3 ? L.t2 : L.tc), mats = [skinM, pantsM, shoeM, hairM];
   const sleeveLong = L.tp === 2 || L.tp === 4, bare = L.tp === 5;
 
   // tronco
-  const torso = box(0.56, 0.7, 0.3, shirtM); torso.position.y = 1.05; group.add(torso);
+  const torso = box(0.56, 0.7, 0.3, [sideM, sideM, topM, topM, backM, shirtM]); torso.position.y = 1.05; group.add(torso); // ordem das faces: +x, -x, +y, -y, +z (costas), -z (frente)
   if (L.tp === 2) { const hood = box(0.5, 0.16, 0.2, mat(L.tc)); hood.position.set(0, 1.45, 0.14); group.add(hood); }
   // cabeça
   const faceM = new THREE.MeshLambertMaterial({ map: faceTexture(L) });
@@ -179,8 +198,8 @@ export function makeAvatar({ name = '', look = null, skin = null, nameColor = '#
     if (bub && (bubT -= dt) <= 0) { group.remove(bub); bub.material.map?.dispose(); bub.material.dispose(); bub = null; }
     headPivot.rotation.x = -pitch * 0.8;
     backParts.forEach((b) => { const t = performance.now() / 1000; if (b.kind === 'cape') b.o.rotation.x = 0.12 + amt * 0.5 + Math.sin(t * 3) * 0.04; else b.o.rotation.z = b.s * (0.1 + Math.sin(t * 4) * 0.08 + (onGround ? 0 : 0.35)); });
-    if (st.hurt > 0) { st.hurt -= dt; mats.concat([shirtM, sleeveM]).forEach((m) => m.emissive?.setRGB(0.7, 0.05, 0.05)); }
-    else mats.concat([shirtM, sleeveM]).forEach((m) => m.emissive?.setRGB(0, 0, 0));
+    if (st.hurt > 0) { st.hurt -= dt; mats.concat([shirtM, backM, sideM, topM, sleeveM]).forEach((m) => m.emissive?.setRGB(0.7, 0.05, 0.05)); }
+    else mats.concat([shirtM, backM, sideM, topM, sleeveM]).forEach((m) => m.emissive?.setRGB(0, 0, 0));
   };
   return group;
 }

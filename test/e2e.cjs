@@ -24,6 +24,14 @@ const port = 2688;
     });
     if (holes.length) errs.push('texturas opacas com buracos transparentes: ' + holes.join(', '));
     console.log(`  texturas opacas sem buracos: ${holes.length ? 'FALHOU ' + holes.join(', ') : 'ok'}`);
+    // roupas: a estampa da frente não pode ser clonada nas costas (moletom, camisa de time, armadura e macacão têm costas próprias); as laterais também são separadas
+    const cloned = await p.evaluate(async () => {
+      const A = await import('/avatar.js'), LK = await import('/shared/looks.js'), bad = [];
+      for (const tp of [2, 3, 4, 5]) { const L = { ...LK.DEFAULT_LOOK, tp, tc: '#43a4ff', t2: '#ffffff' }, f = A.torsoTexture(L, 'front').image.toDataURL(), b = A.torsoTexture(L, 'back').image.toDataURL(), sd = A.torsoTexture(L, 'side').image.toDataURL(); if (f === b) bad.push(`${LK.TOPS[tp]}: costas iguais à frente`); if (f === sd) bad.push(`${LK.TOPS[tp]}: lateral igual à frente`); }
+      return bad;
+    });
+    if (cloned.length) errs.push('roupas com a frente clonada: ' + cloned.join('; '));
+    console.log(`  roupas com costas e laterais próprias: ${cloned.length ? 'FALHOU ' + cloned.join('; ') : 'ok'}`);
     for (const mode of ['hub', 'obby', 'bedwars', 'stealpet', 'murder', 'skywars', 'oneblock']) {
       await p.evaluate((m) => __game.connect(m), mode); await p.waitForTimeout(3500);
       await p.evaluate(() => { __game.inGame = true; });
