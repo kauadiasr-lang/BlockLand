@@ -226,6 +226,8 @@ function serverTime() {
 async function connect(roomName) {
   if (G.switching) return;
   G.switching = true;
+  const pb = $('playBtn'), pbText = pb.textContent, slow = setTimeout(() => { if (G.switching) $('menuSub').textContent = 'Conectando ao servidor... se ele estava dormindo, pode levar até 1 minuto.'; }, 4000);
+  pb.disabled = true; pb.textContent = 'Conectando...';
   try {
     if (!G.client) G.client = new Colyseus.Client(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`);
     if (G.room) { const old = G.room; G.room = null; try { await old.leave(); } catch { /* ok */ } }
@@ -292,8 +294,8 @@ async function connect(roomName) {
     } });
     startGame();
   } catch (e) {
-    console.error(e); showMenu('Não foi possível conectar: ' + (e.message || e));
-  } finally { G.switching = false; }
+    console.error(e); showMenu('Não foi possível conectar ao servidor' + (typeof e?.message === 'string' && e.message ? ': ' + e.message : ' (ele pode estar offline ou acordando). Tente de novo em instantes.'));
+  } finally { G.switching = false; clearTimeout(slow); pb.disabled = false; pb.textContent = pbText; }
 }
 function clearPlayers() {
   G.others.forEach((av) => scene.remove(av)); G.others.clear(); G.avStates.clear(); G.orbMeshes.forEach((e) => scene.remove(e.g)); G.orbMeshes.clear();
