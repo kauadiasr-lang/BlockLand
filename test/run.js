@@ -10,7 +10,7 @@ import { SkywarsRoom } from '../server/skywars.js';
 import { OneBlockRoom, PHASES } from '../server/oneblock.js';
 import { buildPetWorld } from '../shared/world.js';
 import { sanitizeLook, DEFAULT_LOOK, HAIR, HEAD_ITEMS } from '../shared/looks.js';
-import { BIOMES, PETS, MUTATIONS, EVENTS, rollEgg, petIncome, stealTime } from '../shared/pets.js';
+import { BIOMES, PETS, MUTATIONS, EVENTS, rollEgg, petIncome, stealTime, BELT } from '../shared/pets.js';
 import { buildObby, buildHub, buildBedwars, OBBY_PLATFORMS, getBoxes, TEAMS } from '../shared/world.js';
 import { B, isBed } from '../shared/blocks.js';
 import { stepPlayer, advance, newBody, raycast, MOVE, STATE, FLY, advanceFly, overlapsWorld } from '../shared/physics.js';
@@ -118,6 +118,29 @@ process.env.SAVE_FILE = '/tmp/claude-0/stealpet-test-saves.json'; try { (await i
     for (let i = 0; i < 60; i++) advanceFly(fl, { mx: 1, jump: true }, 1 / 60); assert.ok(Math.abs(fl.hx - FLY.speed) < 0.2 && fl.vy > FLY.speed * 0.9, 'voo chega à velocidade máxima na horizontal e na vertical');
     for (let i = 0; i < 90; i++) advanceFly(fl, {}, 1 / 60); assert.ok(Math.abs(fl.hx) < 0.05 && Math.abs(fl.vy) < 0.05, 'voo para sem deslizar para sempre');
     const w = { solid: () => true, get: () => 1 }; const fl2 = newBody({ x: 0, y: 30, z: 0 }); for (let i = 0; i < 30; i++) advanceFly(fl2, { mx: 1 }, 1 / 60, w); assert.ok(fl2.x > 3, 'voo atravessa blocos (editor)'); }
+  // mapa do Roube um Pet: esteira reta no meio, portal em cada ponta, 4 casas de cada lado viradas para ela
+  {
+    const pw = buildPetWorld(), m = pw.meta, top = m.top;
+    assert.equal(m.plots.length, 8, '8 casas');
+    const right = m.plots.filter((q) => q.cx > 0), left = m.plots.filter((q) => q.cx < 0);
+    assert.equal(right.length, 4); assert.equal(left.length, 4);
+    assert.ok(m.plots.every((q) => q.fx === -Math.sign(q.cx) && q.fz === 0), 'todas as casas com a abertura virada para a esteira central');
+    assert.ok(new Set(m.plots.map((q) => Math.abs(q.cx))).size === 1, 'casas dos dois lados à mesma distância da esteira');
+    const zsR = right.map((q) => q.cz).sort((a, b) => a - b), zsL = left.map((q) => q.cz).sort((a, b) => a - b);
+    assert.deepEqual(zsR, zsL, 'as casas de um lado ficam de frente para as do outro');
+    assert.ok(zsR.every((z, k) => k === 0 || z - zsR[k - 1] === zsR[1] - zsR[0]), 'espaçamento igual entre as casas');
+    assert.equal(m.gates.length, 2); const gin = m.gates.find((g) => g.kind === 'in'), gout = m.gates.find((g) => g.kind === 'out');
+    assert.ok(gin && gout && Math.abs((gin.z + gout.z) / 2 - 0.5) < 1e-9 && Math.abs(gin.x - BELT.x) < 1e-9, 'portal de entrada e de saída nas pontas da esteira, simétricos');
+    assert.ok(BELT.z0 > gin.z && BELT.z1 < gout.z, 'a esteira fica entre os dois portais');
+    let blocked = 0; for (let x = -2; x <= 2; x++) for (let z = Math.ceil(BELT.z0); z <= Math.floor(BELT.z1); z++) for (let y = top; y <= top + 2; y++) if (pw.solid(x, y, z)) blocked++;
+    assert.equal(blocked, 0, 'nada bloqueia a esteira');
+    assert.ok(Array.from({ length: Math.floor(BELT.z1) - Math.ceil(BELT.z0) + 1 }, (_, k) => Math.ceil(BELT.z0) + k).every((z) => pw.solid(0, top - 1, z)), 'a esteira tem chão em todo o comprimento');
+    assert.equal(m.eggs.length, 11, '11 bancas de ovos');
+    assert.ok(m.eggs.every((e) => Math.abs(e.x - BELT.x) > 3 && Math.abs(e.x - BELT.x) < 8), 'bancas de ovos ao lado da esteira');
+    // do portal de entrada dá para chegar a qualquer casa a pé (sem obstáculo no caminho: faixa de pedra até a abertura)
+    m.plots.forEach((q) => { const sx = Math.sign(q.cx); for (let x = Math.abs(q.cx) - 7; x >= 3; x--) assert.ok(!pw.solid(sx * x, top, q.cz) && !pw.solid(sx * x, top + 1, q.cz), `caminho livre até a casa ${q.i}`); });
+    console.log('ok mapa do Roube um Pet: esteira reta, portais nas pontas, 4 casas de cada lado viradas para ela');
+  }
   console.log('ok física + raycast');
 }
 
@@ -605,8 +628,10 @@ try {
       await until(() => P1.state.offers.size >= 1, 3000, 'oferta na esteira');
       const [oid, o] = [...rm.state.offers.entries()][0]; sp1.coins = 1e9;
       const pos0 = rm.offerPos(o); await wait(500); const pos1 = rm.offerPos(o);
-      assert.ok(Math.hypot(pos1.x - pos0.x, pos1.z - pos0.z) > 0.05, 'pet se move no anel');
-      assert.ok(Math.abs(Math.hypot(pos1.x - 0.5, pos1.z - 0.5) - 3.1) < 0.01, 'pet fica no raio do anel');
+      assert.ok(pos1.z - pos0.z > 0.05 && Math.abs(pos1.x - pos0.x) < 1e-9, 'pet anda em linha reta na esteira (para +z)');
+      assert.ok(Math.abs(pos1.x - BELT.x) <= 1 && pos0.z >= BELT.z0 - 1e-6 && pos1.z <= BELT.z1 + 1e-6, 'pet fica sobre a esteira, entre os dois portais');
+      assert.ok(Math.abs((rm.offerPos(o, o.born + 10).z - rm.offerPos(o, o.born).z) - 10 * BELT.speed) < 1e-9, 'velocidade da esteira constante');
+      { const old = [...rm.state.offers.entries()].find(([, q]) => q !== o); if (old) { old[1].born = rm.roomTime - BELT.life - 1; await wait(200); assert.ok(![...rm.state.offers.values()].includes(old[1]), 'o pet some no portal de saída ao fim da esteira'); } }
       rm.teleport(P1.sessionId, { x: 20, y: 10, z: 20 }); await wait(300); const n0 = rm.state.pets.size;
       P1.send('buyOffer', { id: oid }); await wait(300); assert.equal(rm.state.pets.size, n0, 'longe da esteira não compra');
       const pp = rm.offerPos(o); rm.teleport(P1.sessionId, { x: pp.x + 1, y: 10, z: pp.z }); await wait(100);

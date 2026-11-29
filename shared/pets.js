@@ -204,3 +204,11 @@ export function rollEgg(biomeIdx, rnd = Math.random, eventMut = null) {
   return { type, size, mut };
 }
 export const stealTime = (typeIdx) => 1.4 + PETS[typeIdx].rarity * 0.45;
+
+// ---- esteira de pets: uma RETA ao longo do eixo Z, cortando a ilha ao meio, entre dois portais ----
+// Os pets saem do portal de ENTRADA (z0), andam até o portal de SAÍDA (z1) e somem nele. Servidor e cliente usam esta mesma conta,
+// então a posição de um pet só depende de quando ele nasceu (`born`) e da hora atual.
+export const BELT = { x: 0.5, z0: -36.5, z1: 37.5, speed: 2.2, halfW: 2, buyRange: 2.7, lanes: [-1, 0, 1] }; // simétrica em torno de z=0,5 (centro dos cubos)
+BELT.life = (BELT.z1 - BELT.z0) / BELT.speed; // segundos até chegar ao portal de saída (~34 s)
+export const laneOf = (born) => ((Math.floor(born * 1000) % 3) + 3) % 3; // faixa (esquerda/meio/direita), igual nos dois lados
+export const beltPos = (born, t) => ({ x: BELT.x + BELT.lanes[laneOf(born)] * 0.9, z: BELT.z0 + (t - born) * BELT.speed });

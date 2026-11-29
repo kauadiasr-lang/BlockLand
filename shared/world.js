@@ -397,58 +397,70 @@ export const PLOT_BLOCKS = [B.WOOL_RED, B.WOOL_BLUE, B.WOOL_GREEN, B.WOOL_YELLOW
 export const PLOT_NAMES = ['Vermelha', 'Azul', 'Verde', 'Amarela', 'Laranja', 'Roxa', 'Branca', 'Sombria'];
 export const PET_TOP = 10;
 export function buildPetWorld() {
+  // Planta (inspirada na observação do Meeland: uma estrada reta no meio, uma casa de cada lado a cada ~18 blocos, todas viradas
+  // para ela, e uma porta em cada ponta): a ESTEIRA é uma reta ao longo do eixo Z, cortando a ilha ao meio. Os pets saem do
+  // portal de ENTRADA (z negativo) e somem no portal de SAÍDA (z positivo). 4 casas à direita (x>0) e 4 à esquerda (x<0).
   const w = new World([-48, 0, -48], [96, 36, 96]);
-  const top = PET_TOP;
+  const top = PET_TOP; // a esteira ocupa x de -2 a +2
   floatingIsland(w, 0, 0, top, 42, { layers: 12 });
-  // praça central de pedra com anel de tijolos
-  for (let dx = -11; dx <= 11; dx++) for (let dz = -11; dz <= 11; dz++) {
-    const d = Math.hypot(dx, dz);
-    if (d <= 11) w.set(dx, top - 1, dz, d > 9.5 ? B.BRICK : B.COBBLE);
+  const meta = { plots: [], eggs: [], killY: 2, top, spawn: { x: 6.5, y: top, z: 0.5 }, belt: { x: 0.5, z0: -36.5, z1: 37.5, halfW: 2 }, gates: [] };
+  // praça comprida de pedra dos dois lados da esteira (|x| <= 10) e a esteira em si (|x| <= 2), com friso dourado nas bordas
+  for (let x = -10; x <= 10; x++) for (let z = -40; z <= 40; z++) {
+    if (Math.hypot(x, z) > 41.4) continue;
+    const ax = Math.abs(x);
+    w.set(x, top - 1, z, ax <= 2 ? B.STONE_BRICK : ax === 3 ? B.GOLD : ((x + z) % 2 === 0 ? B.COBBLE : B.STONE_BRICK));
   }
-  // caminhos de madeira da praça até cada base
-  const centers = [[28, 0], [-28, 0], [0, 28], [0, -28], [20, 20], [-20, 20], [20, -20], [-20, -20]];
-  centers.forEach(([cx, cz]) => {
-    const steps = Math.ceil(Math.hypot(cx, cz));
-    for (let i = 8; i < steps - 6; i++) { const x = Math.round((cx * i) / steps), z = Math.round((cz * i) / steps); for (let k = -1; k <= 1; k++) { w.set(x + (Math.abs(cz) > Math.abs(cx) ? k : 0), top - 1, z + (Math.abs(cz) > Math.abs(cx) ? 0 : k), B.PLANKS); } }
+  // portais nas duas pontas: arco de obsidiana com luzes (o vórtice animado é desenhado no cliente)
+  [[-39, B.WOOL_PURPLE], [39, B.WOOL_BLUE]].forEach(([gz, accent], k) => {
+    for (let x = -4; x <= 4; x++) { w.set(x, top - 1, gz, B.OBSIDIAN); w.set(x, top - 1, gz - Math.sign(gz) * 1, B.OBSIDIAN); }
+    [-4, 4].forEach((px) => { for (let y = 0; y < 7; y++) w.set(px, top + y, gz, y === 6 ? B.LAMP : B.OBSIDIAN); w.set(px, top, gz - Math.sign(gz), B.OBSIDIAN); });
+    for (let x = -4; x <= 4; x++) { w.set(x, top + 6, gz, x === -4 || x === 4 ? B.LAMP : B.OBSIDIAN); w.set(x, top + 7, gz, accent); }
+    for (let y = 1; y < 6; y++) { w.set(-4, top + y, gz, y % 2 ? B.OBSIDIAN : accent); w.set(4, top + y, gz, y % 2 ? B.OBSIDIAN : accent); }
+    meta.gates.push({ kind: k === 0 ? 'in' : 'out', x: 0.5, z: gz + 0.5, y: top });
   });
-  const meta = { plots: [], eggs: [], killY: 2, top, spawn: { x: 0.5, y: top, z: 0.5 } };
+  // casas: 4 de cada lado, todas com a abertura virada para a esteira
+  const zsPlots = [-27, -9, 9, 27], centers = [...zsPlots.map((z) => [17, z]), ...zsPlots.map((z) => [-17, z])];
+  centers.forEach(([cx, cz]) => { // caminho de pedra da esteira até a porta de cada casa
+    for (let x = Math.abs(cx) - 7; x >= 3; x--) for (let k = -1; k <= 1; k++) w.set(Math.sign(cx) * x, top - 1, cz + k, B.PATH);
+  });
   const xs = [-4, -2, 0, 2, 4], zs = [-4, 4, 0]; // as 2 primeiras fileiras (10 vagas) + fileira dourada do meio (5 vagas, abre no 1º renascimento)
   centers.forEach(([cx, cz], i) => {
-    const fx = Math.abs(cx) >= Math.abs(cz) ? -Math.sign(cx) : 0, fz = fx === 0 ? -Math.sign(cz) : 0; // lado voltado à praça (aberto)
+    const fx = -Math.sign(cx), fz = 0; // lado voltado à esteira (aberto)
     for (let dx = -6; dx <= 6; dx++) for (let dz = -6; dz <= 6; dz++) {
       w.set(cx + dx, top - 1, cz + dz, B.PLANKS);
       const edge = Math.abs(dx) === 6 || Math.abs(dz) === 6;
-      const open = (fx !== 0 && dx === fx * 6 && Math.abs(dz) <= 1) || (fz !== 0 && dz === fz * 6 && Math.abs(dx) <= 1);
+      const open = dx === fx * 6 && Math.abs(dz) <= 1;
       if (edge && !open) w.set(cx + dx, top, cz + dz, PLOT_BLOCKS[i]);
     }
     const slots = [];
     zs.forEach((zz) => xs.forEach((xx) => { w.set(cx + xx, top - 1, cz + zz, zz === 0 ? B.GOLD : B.WOOL_WHITE); slots.push({ x: cx + xx + 0.5, y: top, z: cz + zz + 0.5 }); }));
     meta.plots.push({ i, cx, cz, fx, fz, block: PLOT_BLOCKS[i], name: PLOT_NAMES[i], slots, spawn: { x: cx + fx * 4.5 + 0.5, y: top, z: cz + fz * 4.5 + 0.5 } });
   });
-  // bancas de ovos (11 biomas) em círculo na praça
-  for (let k = 0; k < 11; k++) {
-    const a = (k / 11) * Math.PI * 2, ex = Math.round(Math.cos(a) * 6.8), ez = Math.round(Math.sin(a) * 6.8);
+  // bancas de ovos (11 biomas) ao longo da esteira, dos dois lados, entre as ruas das casas
+  [-34, -23, -18, -13, -5, 0, 5, 13, 18, 23, 34].forEach((ez, k) => {
+    const ex = k % 2 === 0 ? 6 : -6;
     w.set(ex, top, ez, B.STONE); w.set(ex, top - 1, ez, B.GOLD);
     meta.eggs.push({ biome: k, x: ex + 0.5, y: top + 1, z: ez + 0.5 });
-  }
-  // ---- cenário: pilares e lampiões nas bases, flores, mato, árvores, lagoinhas e bancos ----
+  });
+  // lampiões ao longo da esteira
+  [-36, -30, -21, -15, -4, 4, 15, 21, 30, 36].forEach((lz) => [-5, 5].forEach((lx) => { w.set(lx, top, lz, B.STONE_BRICK); w.set(lx, top + 1, lz, B.LAMP); }));
+  // ---- cenário: pilares e lampiões nas casas, flores, mato, árvores, lagoinhas e bancos ----
   centers.forEach(([cx, cz], i) => {
     [[-6, -6], [6, -6], [-6, 6], [6, 6]].forEach(([dx, dz]) => { for (let k = 0; k < 3; k++) w.set(cx + dx, top + k, cz + dz, k === 2 ? B.LOG : PLOT_BLOCKS[i]); w.set(cx + dx, top + 3, cz + dz, B.LAMP); });
     const pl = meta.plots[i];
-    [-2, 2].forEach((o) => { const x = cx + (pl.fx !== 0 ? pl.fx * 7 : o), z = cz + (pl.fz !== 0 ? pl.fz * 7 : o); w.set(x, top, z, B.STONE_BRICK); w.set(x, top + 1, z, B.LAMP); }); // postes na entrada
+    [-2, 2].forEach((o) => { const x = cx + pl.fx * 7, z = cz + o; w.set(x, top, z, B.STONE_BRICK); w.set(x, top + 1, z, B.LAMP); }); // postes na entrada
   });
   const nearPlot = (x, z, r) => centers.some(([cx, cz]) => Math.abs(x - cx) <= r && Math.abs(z - cz) <= r);
   for (let x = -40; x <= 40; x++) for (let z = -40; z <= 40; z++) {
-    const d = Math.hypot(x, z); if (d > 40 || d < 13 || nearPlot(x, z, 8) || w.get(x, top - 1, z) !== B.GRASS || w.get(x, top, z) !== B.AIR) continue;
+    const d = Math.hypot(x, z); if (d > 40 || Math.abs(x) <= 11 || nearPlot(x, z, 8) || w.get(x, top - 1, z) !== B.GRASS || w.get(x, top, z) !== B.AIR) continue;
     const r = hf(x, z, 7);
     if (r < 0.012 && d < 37 && !nearPlot(x, z, 11)) { tree(w, x, top, z); continue; }
     if (r < 0.1) w.set(x, top, z, r < 0.05 ? B.TALL_GRASS : [B.FLOWER_RED, B.FLOWER_YELLOW, B.FLOWER_BLUE][Math.floor(hf(x, z, 9) * 3)]);
   }
-  // lagoinhas decorativas com margem de areia
-  [[-34, 0], [34, 0], [0, -34], [0, 34]].forEach(([px, pz]) => { for (let dx = -4; dx <= 4; dx++) for (let dz = -4; dz <= 4; dz++) { const d = Math.hypot(dx, dz), x = px + dx, z = pz + dz; if (d > 4.2 || Math.hypot(x, z) > 39 || nearPlot(x, z, 7)) continue; w.set(x, top, z, B.AIR); w.set(x, top - 1, z, d < 3.1 ? B.WATER : B.SAND); } });
-  // bancos de madeira ao redor da praça
-  for (let k = 0; k < 8; k++) { const a = (k + 0.5) / 8 * Math.PI * 2, bx = Math.round(Math.cos(a) * 12.2), bz = Math.round(Math.sin(a) * 12.2); if (w.get(bx, top - 1, bz) !== B.GRASS && w.get(bx, top - 1, bz) !== B.PLANKS) continue; w.set(bx, top, bz, B.PLANKS); w.set(bx, top + 1, bz, B.FENCE); }
-  w.set(0, top, 0, B.GOLD);
+  // lagoinhas decorativas com margem de areia (nas laterais, entre as casas)
+  [[-34, 0], [34, 0], [-34, -36], [34, -36], [-34, 36], [34, 36]].forEach(([px, pz]) => { for (let dx = -4; dx <= 4; dx++) for (let dz = -4; dz <= 4; dz++) { const d = Math.hypot(dx, dz), x = px + dx, z = pz + dz; if (d > 4.2 || Math.hypot(x, z) > 39 || nearPlot(x, z, 7)) continue; w.set(x, top, z, B.AIR); w.set(x, top - 1, z, d < 3.1 ? B.WATER : B.SAND); } });
+  // bancos de madeira ao lado da esteira
+  [-16, -3, 3, 16].forEach((bz) => [-8, 8].forEach((bx) => { w.set(bx, top, bz, B.PLANKS); w.set(bx, top + 1, bz, B.FENCE); }));
   w.meta = meta;
   return w;
 }

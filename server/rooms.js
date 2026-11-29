@@ -4,7 +4,7 @@ import colyseus from 'colyseus';
 import { Schema, MapSchema, defineTypes } from '@colyseus/schema';
 import { B, isBed, bedColor } from '../shared/blocks.js';
 import { LEVELS, TEAMS, getBoxes } from '../shared/world.js';
-import { FACTORY, factoryCost, REBIRTH, rebirthCost, BIOMES, PETS, RARITIES, SIZES, MUTATIONS, EVENTS, rollEgg, petIncome, petValue, stealTime } from '../shared/pets.js';
+import { BELT, beltPos, FACTORY, factoryCost, REBIRTH, rebirthCost, BIOMES, PETS, RARITIES, SIZES, MUTATIONS, EVENTS, rollEgg, petIncome, petValue, stealTime } from '../shared/pets.js';
 import { advance, advanceFly, newBody, CFG, raycast } from '../shared/physics.js';
 import { MapEdits, validBlock } from './mapedits.js';
 import * as Admin from './admin.js';
@@ -714,7 +714,7 @@ const SP = {
   rebirthMax: REBIRTH.max, rebirthBonus: REBIRTH.bonus,
   gears: { luck: { name: 'Poção da Sorte', cost: 2500, field: 'luck', time: 90 }, speed: { name: 'Capa de Velocidade', cost: 800, field: 'boost', time: 40 }, cloak: { name: 'Capa de Invisibilidade', cost: 1500, field: 'cloak', time: 25 } },
   divine: { every: 300, priceMul: 55 },
-  belt: { r: 3.1, omega: -0.105, a0: 0, life: 58, every: 5, max: 10, buyRange: 2.4, priceMul: 80 },
+  belt: { life: BELT.life, every: 5, max: 10, buyRange: BELT.buyRange, priceMul: 80 }, // geometria da esteira em shared/pets.js
   crate: { every: 80, range: 2.6 },
   dexBonus: 0.05,
   offlineMax: 7200, offlineRate: 0.25,
@@ -925,7 +925,7 @@ export class StealPetRoom extends BaseRoom {
     const gain = petValue(pet.type, pet.size, pet.mut); p.coins += gain; c.send('sold', { name: PETS[pet.type].name, gain }); this.state.pets.delete(id);
   }
   // Carrossel: o pet gira em anel ao redor do centro da praça; a posição é função do tempo do servidor.
-  offerPos(o, t = this.roomTime) { const a = SP.belt.a0 + (t - o.born) * SP.belt.omega; return { x: Math.cos(a) * SP.belt.r + 0.5, z: Math.sin(a) * SP.belt.r + 0.5 }; }
+  offerPos(o, t = this.roomTime) { return beltPos(o.born, t); }
   spawnOffer() {
     const ev = EVENTS.find((e) => e.id === this.state.event);
     const bi = Math.min(BIOMES.length - 1, Math.floor(Math.pow(Math.random(), 1.9) * BIOMES.length)); // mais comum nos biomas baixos
@@ -937,7 +937,7 @@ export class StealPetRoom extends BaseRoom {
   spawnDivine() {
     const bi = BIOMES.length - 1 - Math.floor(Math.random() * 3), r = rollEgg(bi, Math.random, null), size = Math.max(r.size, 1 + Math.floor(Math.random() * 2)), o = new Offer();
     const top = PETS.filter((q) => q.biome === bi).sort((a, b) => b.rarity - a.rarity)[0]; const type = Math.random() < 0.7 ? top.type : r.type;
-    Object.assign(o, { type, size, mut: Math.max(r.mut, 1), born: this.roomTime + 40, big: 1, price: Math.round(petIncome(type, size, Math.max(r.mut, 1)) * SP.divine.priceMul) });
+    Object.assign(o, { type, size, mut: Math.max(r.mut, 1), born: this.roomTime, big: 1, price: Math.round(petIncome(type, size, Math.max(r.mut, 1)) * SP.divine.priceMul) });
     this.state.offers.set('d' + this.nextOffer++, o);
     this.broadcast('divine', { name: `${MUTATIONS[o.mut].name ? MUTATIONS[o.mut].name + ' ' : ''}${PETS[type].name}`, price: o.price });
     this.broadcast('chat', { from: '*', text: `Oferta DIVINA na esteira: ${PETS[type].name}! Corra!` });
@@ -980,8 +980,8 @@ export class StealPetRoom extends BaseRoom {
   }
   // ---- caixa misteriosa: aparece na praça; o primeiro a abrir leva o prêmio ----
   spawnCrate() {
-    const a = Math.random() * Math.PI * 2, r = 8.6 + Math.random() * 1.2;
-    this.state.crateX = Math.cos(a) * r + 0.5; this.state.crateZ = Math.sin(a) * r + 0.5; this.state.crateOn = 1;
+    const side = Math.random() < 0.5 ? -1 : 1; // na praça comprida, ao lado da esteira
+    this.state.crateX = side * (8 + Math.random() * 1.2) + 0.5; this.state.crateZ = (Math.random() * 2 - 1) * 30 + 0.5; this.state.crateOn = 1;
     this.broadcast('crate', { x: this.state.crateX, z: this.state.crateZ });
     this.broadcast('chat', { from: '*', text: 'Uma caixa misteriosa apareceu na praça! Corra e abra com E.' });
   }

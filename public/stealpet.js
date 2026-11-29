@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FACTORY, factoryCost, REBIRTH, rebirthCost, PETS, BIOMES, RARITIES, SIZES, MUTATIONS, EVENTS, petIncome, petValue, stealTime } from '/shared/pets.js';
+import { BELT, beltPos, FACTORY, factoryCost, REBIRTH, rebirthCost, PETS, BIOMES, RARITIES, SIZES, MUTATIONS, EVENTS, petIncome, petValue, stealTime } from '/shared/pets.js';
 import { makePet, makeEgg, petIcon } from './petmodels.js';
 import { labelSprite, blobShadow } from './avatar.js';
 import { ic, icon } from './ui-icons.js';
@@ -38,7 +38,7 @@ export function createStealPet(ctx) {
     const g = new THREE.Group(), face = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 3.1), new THREE.MeshBasicMaterial({ map: tex })); face.position.y = 3.1; g.add(face);
     const back = new THREE.Mesh(new THREE.BoxGeometry(4.6, 3.3, 0.18), new THREE.MeshLambertMaterial({ color: 0x5a3a1a })); back.position.set(0, 3.1, -0.12); g.add(back);
     [-1.9, 1.9].forEach((x) => { const post = new THREE.Mesh(new THREE.BoxGeometry(0.25, 3, 0.25), new THREE.MeshLambertMaterial({ color: 0x3a2410 })); post.position.set(x, 1.5, -0.1); g.add(post); });
-    const a = Math.PI * 1.12, bx = Math.cos(a) * 10, bz = Math.sin(a) * 10; g.position.set(bx + 0.5, meta.top, bz + 0.5); g.rotation.y = Math.atan2(-bx, -bz); S.group.add(g);
+    const bx = 9.5, bz = 0.5; g.position.set(bx + 0.5, meta.top, bz); g.rotation.y = -Math.PI / 2; S.group.add(g); // na lateral da esteira, virada para ela
     const draw = (rows) => {
       const c = cv.getContext('2d'); c.fillStyle = '#0b0d1a'; c.fillRect(0, 0, 512, 360); c.fillStyle = '#232a4a'; c.fillRect(10, 10, 492, 340); c.fillStyle = '#ffd23f'; c.fillRect(10, 10, 492, 56);
       c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 40px "Lilita One", system-ui, sans-serif'; c.fillStyle = '#0b0d1a'; c.fillText('MELHORES DE TODOS', 256, 38);
@@ -50,7 +50,7 @@ export function createStealPet(ctx) {
     draw([]); S.board = { draw, t: 99 };
   }
   function buildDecor(meta) {
-    buildBelt(meta); buildCrate(); buildBoard(meta);
+    buildBelt(meta); buildGates(meta); buildCrate(); buildBoard(meta);
     meta.eggs.forEach((e) => {
       const b = BIOMES[e.biome], egg = makeEgg(b.color, '#ffffff'); egg.position.set(e.x, e.y + 0.1, e.z); S.group.add(egg);
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.04, 8, 28), new THREE.MeshBasicMaterial({ color: b.color })); ring.rotation.x = Math.PI / 2; ring.position.set(e.x, e.y + 0.02, e.z); S.group.add(ring);
@@ -72,18 +72,35 @@ export function createStealPet(ctx) {
     const label = labelSprite(nm, { size: 0.24, color: pet.mut > 0 ? MUTATIONS[pet.mut].color : r.color, depth: false }); label.position.y = 1.35 * sc + 0.2; obj.add(label);
     obj.position.set(0, -50, 0); scene.add(obj); S.pets.set(id, { obj, model, label, pet, sc, placed: false, anim: performance.now() - (S.joinMs || 0) > 3500 });
   }
-  // ---- esteira: anel giratório de pets à venda no centro da praça ----
-  const BELT = { r: 3.1, omega: -0.105, a0: 0, buyRange: 2.4 };
+  // ---- esteira: uma RETA no meio da ilha, do portal de entrada ao de saída; os pets à venda andam por ela ----
   function buildBelt(meta) {
-    const top = meta.top, g = new THREE.Group(); g.position.set(0.5, top + 0.02, 0.5);
-    const base = new THREE.Mesh(new THREE.RingGeometry(BELT.r - 0.95, BELT.r + 0.95, 72), new THREE.MeshBasicMaterial({ color: 0x2b2f45, side: THREE.DoubleSide })); base.rotation.x = -Math.PI / 2; g.add(base);
-    [BELT.r - 0.95, BELT.r + 0.95].forEach((rr) => { const rim = new THREE.Mesh(new THREE.TorusGeometry(rr, 0.07, 6, 72), new THREE.MeshBasicMaterial({ color: 0xffd23f })); rim.rotation.x = Math.PI / 2; rim.position.y = 0.04; g.add(rim); });
-    const arrows = new THREE.Group(); const sh = new THREE.Shape(); sh.moveTo(0, 0.28); sh.lineTo(0.3, -0.18); sh.lineTo(0, -0.04); sh.lineTo(-0.3, -0.18); sh.closePath();
-    const am = new THREE.MeshBasicMaterial({ color: 0xffe27a, side: THREE.DoubleSide, transparent: true, opacity: 0.8 });
-    for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2, m = new THREE.Mesh(new THREE.ShapeGeometry(sh), am); m.rotation.x = -Math.PI / 2; m.rotation.z = a + Math.PI / 2 * (BELT.omega < 0 ? -1 : 1) + (BELT.omega < 0 ? Math.PI : 0); m.position.set(Math.cos(a) * BELT.r, 0.03, Math.sin(a) * BELT.r); arrows.add(m); }
-    g.add(arrows); S.belt = { g, arrows };
-    const l = labelSprite('Esteira de pets', { size: 0.6, color: '#ffe27a', depth: true }); l.position.set(0, 3.6, 0); g.add(l);
+    const top = meta.top, g = new THREE.Group(); g.position.set(0, top + 0.02, 0);
+    const len = BELT.z1 - BELT.z0, cz = (BELT.z0 + BELT.z1) / 2, wd = BELT.halfW * 2 + 1;
+    const base = new THREE.Mesh(new THREE.PlaneGeometry(wd, len + 2), new THREE.MeshBasicMaterial({ color: 0x2b2f45 })); base.rotation.x = -Math.PI / 2; base.position.set(BELT.x, 0, cz); g.add(base);
+    [-1, 1].forEach((sd) => { const rim = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, len + 2), new THREE.MeshBasicMaterial({ color: 0xffd23f })); rim.position.set(BELT.x + sd * (wd / 2), 0.04, cz); g.add(rim); });
+    // setas que andam junto com os pets (mostram o sentido: do portal de entrada para o de saída)
+    const arrows = new THREE.Group(), sh = new THREE.Shape(); sh.moveTo(0, 0.34); sh.lineTo(0.62, -0.3); sh.lineTo(0, -0.08); sh.lineTo(-0.62, -0.3); sh.closePath();
+    const am = new THREE.MeshBasicMaterial({ color: 0xffe27a, side: THREE.DoubleSide, transparent: true, opacity: 0.75 }), rows = Math.floor(len / 4), spacing = len / rows, list = [];
+    for (let i = 0; i < rows; i++) for (const lx of [-1.4, 0, 1.4]) { const m = new THREE.Mesh(new THREE.ShapeGeometry(sh), am); m.rotation.set(-Math.PI / 2, 0, Math.PI); m.position.set(BELT.x + lx, 0.03, BELT.z0); arrows.add(m); list.push({ m, i }); }
+    g.add(arrows); S.belt = { g, list, len, spacing };
     S.group.add(g);
+  }
+  // ---- portais nas pontas: vórtice animado (o arco de obsidiana é de blocos, em shared/world.js) ----
+  function buildGates(meta) {
+    (meta.gates || []).forEach((gt) => {
+      const inn = gt.kind === 'in', col = new THREE.Color(inn ? '#b66bff' : '#4aa8ff');
+      const mat = new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false, uniforms: { t: { value: 0 }, c: { value: col }, dir: { value: inn ? 1 : -1 } },
+        vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: `varying vec2 v; uniform float t; uniform vec3 c; uniform float dir;
+          void main(){ vec2 p = (v - 0.5) * 2.0; float pr = length(p * vec2(1.0, 0.8)), a = atan(p.y, p.x);
+            float s1 = sin(a * 5.0 + dir * t * 2.4 - pr * 10.0), s2 = sin(a * 3.0 - dir * t * 1.6 + pr * 7.0);
+            float m = 0.5 + 0.3 * s1 + 0.2 * s2; float core = smoothstep(0.5, 0.0, pr);
+            vec3 col = mix(c * 0.45, c + vec3(0.5), clamp(m, 0.0, 1.0)) + core * vec3(0.9);
+            float edge = smoothstep(1.0, 0.8, max(abs(p.x), abs(p.y))); gl_FragColor = vec4(col, edge * 0.9); }` });
+      const pane = new THREE.Mesh(new THREE.PlaneGeometry(7, 6), mat); pane.position.set(gt.x, gt.y + 3.5, gt.z); S.group.add(pane); (G.shaders ||= []).push(mat);
+      const pad = new THREE.Mesh(new THREE.PlaneGeometry(9, 5), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.22, depthWrite: false })); pad.rotation.x = -Math.PI / 2; pad.position.set(gt.x, gt.y + 0.03, gt.z - Math.sign(gt.z) * 1.5); S.group.add(pad);
+      const lab = labelSprite(inn ? 'ENTRADA DOS PETS' : 'SAÍDA', { size: 0.9, color: inn ? '#e0c4ff' : '#bfe0ff', depth: true }); lab.position.set(gt.x, gt.y + 9.6, gt.z); S.group.add(lab);
+    });
   }
   function addOffer(o, id) {
     const obj = new THREE.Group(), model = makePet(o.type, { mut: o.mut }), r = RARITIES[PETS[o.type].rarity], sc = SIZES[o.size].scale * (o.big ? 1.15 : 0.8);
@@ -94,17 +111,17 @@ export function createStealPet(ctx) {
     if (o.big) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.9 * sc + 0.3, 0.05, 8, 32), new THREE.MeshBasicMaterial({ color: 0xffe27a })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.05; obj.add(ring); const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.8, 18, 14, 1, true), new THREE.MeshBasicMaterial({ color: 0xffe27a, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false })); beam.position.y = 9; obj.add(beam); const tag = labelSprite('★ DIVINO ★', { size: 0.34, color: '#ffe27a', depth: false }); tag.position.y = 1.45 * sc + 0.85; obj.add(tag); }
     obj.visible = false; scene.add(obj); S.offers.set(id, { obj, model, o, label, price, sc });
   }
-  const offerPos = (o, t) => { const a = BELT.a0 + (t - o.born) * BELT.omega; return [Math.cos(a) * BELT.r + 0.5, Math.sin(a) * BELT.r + 0.5]; };
+  const offerPos = (o, t) => { const q = beltPos(o.born, t); return [q.x, q.z]; };
   function updateOffers(dt, room) {
     const t = G.serverTime();
     S.offers.forEach((e) => {
       const [x, z] = offerPos(e.o, t), y = G.meta.top + 0.15 + Math.sin(S.clock * 3 + e.o.born) * 0.05;
-      e.obj.position.set(x, y, z); { const aa = BELT.a0 + (t - e.o.born) * BELT.omega, sg = Math.sign(BELT.omega); e.obj.rotation.y = Math.atan2(-Math.sin(aa) * sg, Math.cos(aa) * sg); }
+      e.obj.position.set(x, y, z); e.obj.rotation.y = 0; // andam para +z (do portal de entrada para o de saída)
       const d = e.obj.position.distanceTo(ctx.camera.position); e.obj.visible = d < 60; e.label.visible = e.price.visible = d < 18;
       [e.label, e.price].forEach((sp) => { sp.scale.setScalar(0.96 * Math.min(1.5, Math.max(0.55, d / 8))); sp.scale.y = sp.scale.x / 4; });
       if (e.obj.visible && d < 36) e.model.userData.tick?.(dt, S.clock);
     });
-    if (S.belt) S.belt.arrows.rotation.y = -t * BELT.omega * 0 ; // setas fixas; os pets mostram o movimento
+    if (S.belt) S.belt.list.forEach(({ m, i }) => { m.position.z = BELT.z0 + ((i * S.belt.spacing + t * BELT.speed) % S.belt.len); }); // as setas andam na velocidade dos pets
   }
   function nearestOffer(room) {
     const t = G.serverTime(); let best = null, bd = BELT.buyRange;

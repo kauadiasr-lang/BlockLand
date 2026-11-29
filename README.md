@@ -102,7 +102,7 @@ avatar 3D em `public/dioramas.js`). A fonte "Lilita One" é carregada do Google 
 - **Diamante** (gerado nas 4 ilhas de diamante): só melhorias do time — Afiação (ataque), Proteção (armadura) e Forja (geradores de minérios).
 
 ## Steal a Pet — progressão (modo noturno de melhorias)
-- **Esteira de pets** (inspirada no Steal a Brainrot): um anel giratório no centro da praça traz pets à venda com preço; chegue perto e aperte **E**. Pets raros aparecem menos e custam o dobro do valor de venda.
+- **Esteira de pets** (inspirada no Steal a Brainrot): uma **esteira reta** cortando a ilha ao meio (do portal de **entrada**, onde os pets saem, ao portal de **saída**, onde somem; ~34 s de percurso) traz pets à venda com preço; chegue perto e aperte **E**. Pets raros aparecem menos e custam o dobro do valor de venda.
 - **Renascimento**: zera as moedas e mantém os pets; cada nível dá +50% de renda (máx. 10, custo 150K × 4ⁿ). Botão no painel **P**.
 - **Engrenagens**: Capa de Velocidade (+60% por 40s) e Capa de Invisibilidade (25s).
 - **Alerta de ladrão**: quando roubam um pet seu, aparece uma seta vermelha apontando para o ladrão e toca um alarme. A base trancada mostra uma barreira vermelha pulsante.
@@ -279,3 +279,11 @@ Variáveis: `ADMIN_PASSWORD_HASH`, `ADMIN_SETUP_CODE`, `ADMIN_FILE`, `MAPS_FILE`
 - **O mapa não quebra**: a casa e tudo que vem no mapa são **inquebráveis**; só blocos postos por jogadores (e o escudo) quebram.
 - **Robôs**: saem da casa pela porta, fazem ponte até a ilha inimiga, vão até o ponto ao lado da cama, **escavam o anel de lã** (olhando o que está entre eles e a cama) e quebram a cama; também **repõem o anel da própria cama** e vigiam em volta dela. Não quebram o escudo do próprio time e voltam para casa com lã de reserva. Testes: `node test/bedwars-bots.mjs` (sai da casa, quebra a cama, repõe o escudo) e as partidas simuladas de `tools/simbots.mjs` (2 a 4 camas quebradas por robôs em 3 a 11 min).
 - **Texturas**: rachaduras e brilhos eram gravados com transparência e abriam buracos nos blocos (madeira, diamante, esmeralda, ouro, ferro, pedra...). Agora são misturados à cor do bloco; há teste automático no `npm run e2e` (só vidro, flores, mato e folhagem são vazados de propósito).
+
+## Roube um Pet: novo mapa (revisão)
+- **Planta** (refeita com base no que observei da cena do Meeland: uma estrada reta no meio, bases dos dois lados a intervalos iguais, todas viradas para ela, e um portal em cada ponta): a **esteira é uma reta ao longo do eixo Z** no meio da ilha, com um **portal de entrada** (roxo, onde os pets saem) numa ponta e um **portal de saída** (azul, onde somem) na outra. Os pets andam em linha reta, em 3 faixas, na mesma velocidade para todos (`BELT` em `shared/pets.js`; servidor e cliente usam a mesma conta, então o pet de um jogador está no mesmo lugar para todos).
+- **8 casas, 4 de cada lado**, à mesma distância da esteira, espaçadas igualmente e **todas com a abertura virada para ela**; a casa de um lado fica de frente para a do outro. Cada uma tem uma faixa de pedra ligando a esteira à porta.
+- **Bancas de ovos** dos 11 biomas ao longo da esteira, dos dois lados, entre as ruas das casas; lampiões, bancos, lagoas laterais e a placa do ranking ao lado da esteira.
+- A **caixa misteriosa** agora aparece na praça comprida, ao lado da esteira. A **oferta divina** entra pelo portal como as outras (dura o percurso inteiro, ~34 s).
+- Testes: `node test/run.js` verifica a planta (8 casas, 4 por lado, viradas para a esteira, espaçamento igual, portais simétricos, esteira desimpedida e com chão, caminho livre até cada casa) e o movimento reto, a velocidade constante e o sumiço do pet no portal de saída.
+- **O que não deu para medir no Meeland**: dimensões exatas em blocos, velocidade da esteira e o comportamento dos portais (só li os nomes e as posições dos objetos da cena e vi capturas de tela; não copiei nenhum conteúdo deles).
