@@ -77,6 +77,7 @@ export class BaseRoom extends Room {
     this.onMessage('hit', (c, m) => this.onHit(c, m));
     this.onMessage('buy', (c, m) => this.onBuy(c, m));
     this.setSimulationInterval((ms) => this.tick(Math.min(ms, 100) / 1000), 1000 / TICK);
+    this.setPatchRate(1000 / TICK); // manda o estado na mesma cadência da simulação (30/s) para o movimento dos outros ficar mais liso
   }
 
   rate(id, kind, ms) {

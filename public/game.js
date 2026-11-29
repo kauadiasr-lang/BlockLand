@@ -675,12 +675,19 @@ function frame(now) {
     G.others.forEach((av, id) => {
       const p = room.state.players.get(id), s = G.avStates.get(id); if (!p || !s) return;
       av.visible = p.alive && !p.spectator && !(p.cloak > 0) && camera.position.distanceTo(av.position) > 1.1; // não entra na cabeça de outro jogador
-      _v.set(p.x, p.y, p.z); const before = av.position.clone(); av.position.lerp(_v, 0.35);
-      const sp = av.position.clone().sub(before); const speed = Math.hypot(sp.x, sp.z) / Math.max(dt, 1e-3);
+      // posição suavizada por tempo (não por frame) + velocidade estimada entre as atualizações do servidor
+      const nowS = now / 1000;
+      if (s.sx === undefined) { s.sx = p.x; s.sy = p.y; s.sz = p.z; s.st = nowS; s.vx = 0; s.vy = 0; s.vz = 0; s.spd = 0; }
+      if (p.x !== s.sx || p.y !== s.sy || p.z !== s.sz) { const h = Math.min(0.25, Math.max(0.016, nowS - s.st)); s.vx = (p.x - s.sx) / h; s.vy = (p.y - s.sy) / h; s.vz = (p.z - s.sz) / h; s.sx = p.x; s.sy = p.y; s.sz = p.z; s.st = nowS; }
+      else if (nowS - s.st > 0.12) { s.vx = s.vy = s.vz = 0; }
+      const lead = 0.06, kp = 1 - Math.exp(-dt * 16);
+      _v.set(p.x + s.vx * lead, p.y + s.vy * lead * 0.5, p.z + s.vz * lead);
+      if (_v.distanceTo(av.position) > 4) av.position.copy(_v); else av.position.lerp(_v, kp);
+      s.spd += (Math.hypot(s.vx, s.vz) - s.spd) * (1 - Math.exp(-dt * 12)); const speed = s.spd;
       let dyaw = p.ry - av.rotation.y; dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw)); av.rotation.y += dyaw * 0.35;
       av.userData.set({ sword: p.sword, armor: p.armor, team: p.team ? teamColor(p.team) : null });
       if (p.swing !== s.swing) { s.swing = p.swing; av.userData.attack(); }
-      av.userData.animate(dt, speed, Math.abs(sp.y) / Math.max(dt, 1e-3) < 1.5, p.pitch);
+      av.userData.animate(dt, speed, Math.abs(s.vy) < 1.5, p.pitch);
       const lab = av.userData.label; if (lab && p.team && lab.userData.team !== p.team) { lab.userData.team = p.team; }
     });
 
@@ -705,7 +712,7 @@ function frame(now) {
       G.myAvatar.visible = !fpMode && !!(me && me.alive && !me.spectator);
       G.myAvatar.position.set(rx, ry, rz); G.myAvatar.rotation.y = G.yaw;
       if (me) G.myAvatar.userData.set({ sword: me.sword, armor: me.armor, team: me.team ? teamColor(me.team) : null });
-      G.myAvatar.userData.animate(dt, Math.hypot(inp.mx, inp.mz) * 6, G.body.onGround, G.pitch);
+      G.myAvatar.userData.animate(dt, Math.hypot(G.body.hx || 0, G.body.hz || 0), G.body.onGround, G.pitch);
     }
     // mão em primeira pessoa
     if (me) { const bat = G.levelId === 'stealpet', mm = G.levelId === 'murder', knife = mm && me.role === 'murderer' && me.alive, gun = mm && me.gun > 0 && me.alive; vmSword.visible = me.sword > 0 || bat || knife || gun; vmSword.material.color.set(gun ? '#2b2f3a' : knife ? '#e8ecf5' : bat ? '#c68a4a' : ['#cfd3da', '#8d8f96', '#e6e9ee', '#59e3ee'][me.sword]); }

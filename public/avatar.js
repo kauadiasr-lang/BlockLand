@@ -138,7 +138,7 @@ export function makeAvatar({ name = '', look = null, skin = null, nameColor = '#
   group.add(blobShadow(1.1));
   if (npc) group.userData.npc = true;
 
-  const st = { phase: 0, swing: 0, hurt: 0 };
+  const st = { phase: 0, swing: 0, hurt: 0, amt: 0, air: 0 };
   const swordColors = [null, '#8d8f96', '#e6e9ee', '#59e3ee'];
   const origTex = shirtM.map;
   group.userData.set = ({ sword: tier = 0, armor = 0, team = null }) => {
@@ -160,10 +160,13 @@ export function makeAvatar({ name = '', look = null, skin = null, nameColor = '#
   group.userData.emote = (id) => { st.emote = { id, t: 0 }; group.userData.say(['Oi!', '♪ ♫', 'Uhuu!', '♥'][id] || '', 2.4, 0.5, ['#ffffff', '#9fe8ff', '#ffe27a', '#ff7a9a'][id]); };
   group.userData.look = L;
   group.userData.animate = (dt, speed, onGround, pitch = 0) => {
-    st.phase += dt * (3 + speed * 1.2) * (speed > 0.3 ? 1 : 0);
-    const amt = Math.min(1, speed / 4), sw = Math.sin(st.phase) * 0.9 * amt;
-    legL.rotation.x = sw; legR.rotation.x = -sw; armL.rotation.x = -sw * 0.8; armR.rotation.x = sw * 0.8;
-    if (!onGround) { legL.rotation.x = 0.4; legR.rotation.x = -0.4; armL.rotation.x = -2.6; armR.rotation.x = -2.6; }
+    // Passada suave: a amplitude e a pose no ar seguem o movimento aos poucos (sem estalar entre parado/andando/pulando).
+    const ka = 1 - Math.exp(-dt * 12);
+    st.amt += (Math.min(1, speed / 5) - st.amt) * ka;
+    st.air += ((onGround ? 0 : 1) - st.air) * (1 - Math.exp(-dt * 14));
+    if (st.amt > 0.02) st.phase += dt * (3 + speed * 1.2);
+    const amt = st.amt, sw = Math.sin(st.phase) * 0.9 * amt, ar = st.air, lr = (a, b) => a + (b - a) * ar;
+    legL.rotation.x = lr(sw, 0.4); legR.rotation.x = lr(-sw, -0.4); armL.rotation.x = lr(-sw * 0.8, -2.6); armR.rotation.x = lr(sw * 0.8, -2.6);
     if (st.swing > 0) { st.swing -= dt; const k = 1 - Math.max(0, st.swing) / 0.28; armR.rotation.x = -1.4 - Math.sin(k * Math.PI) * 1.1; }
     if (st.emote) {
       const e = st.emote; e.t += dt; armL.rotation.z = armR.rotation.z = 0;
