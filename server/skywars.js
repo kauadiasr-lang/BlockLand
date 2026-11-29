@@ -65,7 +65,7 @@ export class SkywarsRoom extends BedwarsRoom {
   afterJoin(client, p) { if (this.state.phase === 'playing') { p.spectator = true; p.alive = false; this.teleport(client.sessionId, { x: 0.5, y: 42, z: 0.5 }); } }
 
   startGame() {
-    this.clearBots(); this.world = this.level.build(); this.edits.clear(); this.placed.clear(); this.meta = this.world.meta; this.opened.clear(); this.island.clear(); this.fuses = []; this.lastHit.clear();
+    this.clearBots(); this.world = this.buildWorld(); this.edits.clear(); this.placed.clear(); this.meta = this.world.meta; this.opened.clear(); this.island.clear(); this.fuses = []; this.lastHit.clear();
     this.broadcast('reset', {}); this.state.teams.clear();
     const humans = [...this.state.players.keys()];
     if (humans.length === 1) this.fillBots();

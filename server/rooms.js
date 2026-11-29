@@ -6,6 +6,8 @@ import { B, isBed } from '../shared/blocks.js';
 import { LEVELS, TEAMS, getBoxes } from '../shared/world.js';
 import { FACTORY, factoryCost, REBIRTH, rebirthCost, BIOMES, PETS, RARITIES, SIZES, MUTATIONS, EVENTS, rollEgg, petIncome, petValue, stealTime } from '../shared/pets.js';
 import { advance, newBody, CFG } from '../shared/physics.js';
+import { MapEdits, validBlock } from './mapedits.js';
+import * as Admin from './admin.js';
 import { sanitizeLook, PRESETS } from '../shared/looks.js';
 import { Brain, BOT_NAMES } from './bots.js';
 const { Room } = colyseus;
@@ -50,7 +52,7 @@ export class BaseRoom extends Room {
 
   onCreate() {
     this.level = LEVELS[this.levelId];
-    this.world = this.level.build();
+    this.world = this.buildWorld();
     this.setState(new GameState());
     this.bodies = new Map();
     this.inputs = new Map();
@@ -74,6 +76,14 @@ export class BaseRoom extends Room {
     this.onMessage('emote', (client, m) => { const id = Math.floor(m?.id); if (!(id >= 0 && id <= 3) || !this.rate(client.sessionId, 'emote', 700)) return; this.broadcast('emote', { id, who: client.sessionId }); });
     this.onMessage('place', (c, m) => this.rate(c.sessionId, 'blk', 60) && this.onPlace(c, m));
     this.onMessage('break', (c, m) => this.rate(c.sessionId, 'blk', 60) && this.onBreak(c, m));
+    // ---- editor de mapas (só administrador) ----
+    this.admins = new Map(); this.flying = new Set(); this.authFails = new Map();
+    this.mapListener = (ev) => this.onMapChange(ev);
+    MapEdits.on('change', this.mapListener);
+    this.onMessage('adminAuth', (c, m) => this.adminAuth(c, m));
+    this.onMessage('adminFly', (c, m) => this.adminFly(c, m));
+    this.onMessage('adminEdit', (c, m) => this.adminEdit(c, m));
+    this.onMessage('adminReset', (c) => this.adminReset(c));
     this.onMessage('hit', (c, m) => this.onHit(c, m));
     this.onMessage('buy', (c, m) => this.onBuy(c, m));
     this.setSimulationInterval((ms) => this.tick(Math.min(ms, 100) / 1000), 1000 / TICK);
@@ -100,6 +110,7 @@ export class BaseRoom extends Room {
     this.state.players.set(client.sessionId, p);
     this.bodies.set(client.sessionId, newBody(s));
     this.inputs.set(client.sessionId, { mx: 0, mz: 0, jump: false, down: false, ry: 0, ay: 0, ap: 0 });
+    { const f = MapEdits.flat(this.levelId); for (let i = 0; i < f.length; i += 12000) client.send('mapEdits', { list: f.slice(i, i + 12000) }); } // edições do administrador (valem para todos)
     if (this.edits.size) client.send('blocks', { list: [...this.edits].flatMap(([k, id]) => [...k.split(',').map(Number), id]) });
     this.broadcast('chat', { from: '*', text: `${p.name} entrou` });
     this.afterJoin(client, p, options);
@@ -109,7 +120,7 @@ export class BaseRoom extends Room {
   onLeave(client) {
     const p = this.state.players.get(client.sessionId);
     if (p) this.broadcast('chat', { from: '*', text: `${p.name} saiu` });
-    this.beforeLeave(client, p);
+    this.beforeLeave(client, p); this.admins.delete(client.sessionId); this.flying.delete(client.sessionId);
     this.state.players.delete(client.sessionId);
     this.bodies.delete(client.sessionId);
     this.inputs.delete(client.sessionId);
@@ -117,6 +128,47 @@ export class BaseRoom extends Room {
   }
   afterLeave() {}
   beforeLeave() {}
+
+  // constrói o mapa do modo e aplica por cima as edições do administrador (vale para toda sala e todo recomeço de partida)
+  buildWorld() { const w = this.level.build(); MapEdits.apply(this.levelId, w); return w; }
+  onDispose() { MapEdits.off('change', this.mapListener); }
+
+  // alguém (qualquer sala do mesmo modo) editou o mapa: aplica aqui e avisa os jogadores desta sala
+  onMapChange(ev) {
+    if (ev.level !== this.levelId) return;
+    if (ev.type === 'set') { for (let i = 0; i < ev.list.length; i += 4) this.world.set(ev.list[i], ev.list[i + 1], ev.list[i + 2], ev.list[i + 3]); this.broadcast('mb', { list: ev.list }); }
+    else if (ev.type === 'reset') { // volta cada bloco editado ao valor do mapa original
+      const base = this.level.build(), list = [];
+      for (const k of ev.keys) { const [x, y, z] = k.split(',').map(Number); const id = base.get(x, y, z); this.world.set(x, y, z, id); list.push(x, y, z, id); }
+      for (let i = 0; i < list.length; i += 3000) this.broadcast('mb', { list: list.slice(i, i + 3000), restore: true });
+    }
+  }
+  isAdmin(c) { const t = this.admins.get(c.sessionId); if (t && Admin.verify(t)) return true; if (t) { this.admins.delete(c.sessionId); this.flying.delete(c.sessionId); c.send('adminOff', {}); } return false; }
+  adminAuth(c, m) {
+    const f = this.authFails.get(c.sessionId) || 0; if (f >= 5) return;
+    const t = String(m?.token || '').slice(0, 100);
+    if (Admin.verify(t)) { this.admins.set(c.sessionId, t); c.send('adminOk', { level: this.levelId, edits: MapEdits.count(this.levelId) }); }
+    else { this.authFails.set(c.sessionId, f + 1); c.send('adminOff', {}); }
+  }
+  adminFly(c, m) {
+    if (!this.isAdmin(c)) return;
+    const p = this.state.players.get(c.sessionId), b = this.bodies.get(c.sessionId); if (!p || !b) return;
+    if (m?.on) { this.flying.add(c.sessionId); p.spectator = true; }
+    else { this.flying.delete(c.sessionId); p.spectator = false; Object.assign(b, newBody({ x: b.x, y: b.y, z: b.z })); }
+  }
+  // pincel cúbico de raio r (0 = 1 bloco; 3 = 7x7x7), id 0 = remover
+  adminEdit(c, m) {
+    if (!this.isAdmin(c) || !this.rate(c.sessionId, 'adminEdit', 60)) return;
+    const x = Math.floor(m?.x), y = Math.floor(m?.y), z = Math.floor(m?.z), id = Math.floor(m?.id), r = Math.max(0, Math.min(3, Math.floor(m?.r) || 0));
+    if (![x, y, z].every(Number.isFinite) || !validBlock(id)) return;
+    const list = [];
+    for (let dy = -r; dy <= r; dy++) for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) { if (this.world.inBounds(x + dx, y + dy, z + dz)) list.push(x + dx, y + dy, z + dz, id); }
+    if (list.length) MapEdits.setMany(this.levelId, list);
+  }
+  adminReset(c) {
+    if (!this.isAdmin(c) || !this.rate(c.sessionId, 'adminReset', 2000)) return;
+    const n = MapEdits.reset(this.levelId); c.send('adminDone', { text: `Edições de ${this.levelId} desfeitas (${n} blocos).` });
+  }
 
   setBlock(x, y, z, id) {
     if (!this.world.set(x, y, z, id)) return false;
@@ -145,6 +197,7 @@ export class BaseRoom extends Room {
       const b = this.bodies.get(id); let inp = this.inputs.get(id);
       if (p.stun > 0) { p.stun = Math.max(0, p.stun - dt); inp = { mx: 0, mz: 0, jump: false, down: false, jc: inp.jc, ry: inp.ry, ay: inp.ay, ap: inp.ap }; }
       p.ry = inp.ry; p.pitch = inp.ap;
+      if (this.flying.has(id)) p.spectator = true; // administrador em modo editor continua voando mesmo se a partida mexer no estado
       if (p.spectator) { // voa
         const sp = 12;
         b.x += inp.mx * sp * dt; b.z += inp.mz * sp * dt; b.y += ((inp.jump ? 1 : 0) - (inp.down ? 1 : 0)) * sp * dt;
@@ -326,7 +379,7 @@ export class BedwarsRoom extends BaseRoom {
   startGame() {
     const ids = [...this.state.players.keys()].filter((id) => !this.brains.has(id));
     const counts = Object.fromEntries(TEAMS.map((t) => [t.id, 0]));
-    this.world = this.level.build(); this.edits.clear(); this.placed.clear(); this.meta = this.world.meta;
+    this.world = this.buildWorld(); this.edits.clear(); this.placed.clear(); this.meta = this.world.meta;
     this.broadcast('reset', {});
     this.state.teams.clear(); this.startedTeams.clear(); this.fuses = []; this.lastHit.clear(); this.gen.clear();
     ids.forEach((id) => {
@@ -387,7 +440,7 @@ export class BedwarsRoom extends BaseRoom {
 
   resetToLobby() {
     this.clearBots();
-    this.world = this.level.build(); this.edits.clear(); this.placed.clear(); this.meta = this.world.meta; this.fuses = [];
+    this.world = this.buildWorld(); this.edits.clear(); this.placed.clear(); this.meta = this.world.meta; this.fuses = [];
     this.broadcast('reset', {});
     this.state.teams.clear(); this.state.winner = ''; this.state.bwEvent = ''; this.state.bwEventIn = 0;
     this.state.players.forEach((p, id) => {

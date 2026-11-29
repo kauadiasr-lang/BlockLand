@@ -248,3 +248,24 @@ Qualquer hospedagem que rode Node com WebSocket serve (Render, Railway, Fly.io, 
 - **Controles ficam em Configurações** (lista completa de teclas), e a dica no canto da tela só aparece se você ligar "Mostrar dicas de teclas durante o jogo".
 - **Texturas suavizadas**: blocos naturais (grama, terra, pedra, madeira, folhas...) com menos contraste de ruído e menos saturação.
 - Investigação, limitações e tabela de parâmetros: [`docs/reverse-engineering/meeland-movement.md`](docs/reverse-engineering/meeland-movement.md). **Os números do Meeland não puderam ser medidos com confiança** (o navegador de teste roda sem GPU); os valores do Blocky Land vêm de calibração própria.
+
+## Conta de administrador e editor de mapas
+Existe **uma única conta de administrador**, que só pode ser criada **uma vez**, e quem a cria é quem tem acesso ao **log do servidor**.
+
+**Como criar (primeira vez):**
+1. Ao iniciar sem administrador, o servidor escreve no log: `CÓDIGO DE CRIAÇÃO (só este log mostra): XXXXX-XXXXX-XXXXX-XXXXX`. No Render: painel do serviço > **Logs**. Localmente: no terminal.
+2. Abra o jogo com `#admin` no endereço (ex.: `https://blocky-land.onrender.com/#admin`). Só assim aparece o botão **Admin** no menu.
+3. Em **Admin**, digite o código, escolha a **sua senha** (mínimo 10 caracteres) e crie a conta. **A senha você digita no navegador; nunca a envie em chat.**
+4. Pronto: o cadastro fecha. Ninguém mais consegue criar conta, e só entra quem sabe a senha (5 erros bloqueiam o acesso por 15 minutos, por IP).
+
+**Como editar:** logado, entre em qualquer modo e aperte **F2**. Você passa a voar (WASD, Espaço sobe, Shift desce) e aparece a paleta com **todos os blocos**. Clique esquerdo quebra, clique direito coloca o bloco escolhido, botão do meio copia o bloco que você mira, a roda do mouse troca o bloco, `[` e `]` mudam o pincel (1, 3, 5 ou 7 de lado). **"Desfazer edições deste modo"** volta o mapa ao original. As mudanças valem para **todas as salas daquele modo** (as abertas recebem na hora e as novas já nascem com elas) e para todo recomeço de partida.
+
+**Segurança:** a senha nunca é guardada, só um hash `scrypt` com sal (`data/admin.json`, permissão 600). Toda ação de edição é validada **no servidor** (token de sessão de 12 h, limite de ritmo, só blocos válidos e dentro do mapa). Jogador comum não vê o botão e o servidor recusa qualquer pedido dele.
+
+**Persistência no Render grátis (importante):** o disco do plano grátis se apaga a cada reinício/deploy. Isso afeta duas coisas:
+- **A conta:** o arquivo `data/admin.json` some, e o servidor gera um **código novo no log** (só quem lê o log consegue recriar a conta; ninguém de fora toma a conta). Para a conta **sobreviver** a reinícios, rode **na sua máquina** `npm run admin:hash`, digite a senha lá (ela não aparece na tela) e cole o resultado na variável de ambiente `ADMIN_PASSWORD_HASH` do serviço, no painel do Render. Com essa variável não há código de criação e nada para tomar. Alternativamente, defina `ADMIN_SETUP_CODE` com um código longo e aleatório seu.
+- **As edições dos mapas:** ficam em `data/map-edits.json` e também somem. Na página Admin use **Exportar edições** e guarde o arquivo em `maps/map-edits.json` no repositório: o servidor carrega esse arquivo ao iniciar quando não há `data/map-edits.json`. (Disco persistente ou banco de dados resolveriam de vez, mas são serviços pagos; não foram contratados.)
+
+"Todos os servidores" = todas as salas daquele modo neste serviço. Se o serviço rodasse em várias instâncias separadas, cada uma teria o seu conjunto; no plano grátis é uma só.
+
+Variáveis: `ADMIN_PASSWORD_HASH`, `ADMIN_SETUP_CODE`, `ADMIN_FILE`, `MAPS_FILE`. Teste automático: `node test/admin.mjs` (também roda no `npm test`).

@@ -35,6 +35,8 @@
   <div id="hotbar" class="hidden"></div>
   <div id="chat"><div id="chatlog"></div><input id="chatin" class="hidden" maxlength="120" placeholder="Digite e aperte Enter..." autocomplete="off"></div>
   <div id="help" class="hidden"><kbd>WASD</kbd> mover <kbd>Espaço</kbd> pular <kbd>Mouse</kbd> mirar · <kbd>E</kbd> ação <kbd>P</kbd> pets <kbd>L</kbd> trancar <kbd>Q</kbd> soltar <kbd>Tab</kbd> placar <kbd>V</kbd> câmera <kbd>1-4</kbd> emotes <kbd>Esc</kbd> menu</div>
+  <div id="adminChip" class="hidden">ADMIN · F2 editor</div>
+  <div id="adminPal" class="hidden panel"></div>
   <div id="shop" class="hidden panel"></div>
   <div id="petsPanel" class="hidden panel"></div>
   <div id="trade" class="hidden panel"></div>
@@ -59,6 +61,7 @@
       <button class="nav" data-page="shop"><img data-ic="bag"><span>Visual</span></button>
       <button class="nav" data-page="help"><img data-ic="help"><span>Ajuda</span></button>
       <button class="nav" data-page="settings"><img data-ic="gear"><span>Config</span></button>
+      <button class="nav hidden" data-page="admin"><img data-ic="bag"><span>Admin</span></button>
       <a class="nav link" href="/pets.html" target="_blank"><img data-ic="paw"><span>Pets</span></a>
     </nav>
     <main class="content panel">
@@ -105,6 +108,7 @@
         </div>
       </section>
       <section id="page-help" class="page hidden"><div class="row-title">COMO JOGAR</div><div id="helpList"></div></section>
+      <section id="page-admin" class="page hidden"><div class="row-title">ADMINISTRADOR</div><div id="adminBox"></div></section>
       <section id="page-settings" class="page hidden">
         <div class="row-title">CONFIGURAÇÕES</div>
         <div class="setting"><label>Sensibilidade do mouse <b id="sensVal"></b></label><input id="sens" type="range" min="1" max="10" step="1"></div>

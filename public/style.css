@@ -262,3 +262,17 @@ body.touch #menu { overflow-y: auto; -webkit-overflow-scrolling: touch; touch-ac
 .controls-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px 18px; font-size: 15px; color: #dfe4ff; padding: 4px 2px 12px; }
 .controls-grid kbd { display: inline-block; min-width: 28px; text-align: center; margin-right: 6px; padding: 1px 7px; border-radius: 6px; background: #2c3563; border: 2px solid var(--ink); box-shadow: 0 2px 0 var(--ink); color: #fff; font-size: 13px; }
 .setting .chk { display: flex; align-items: center; gap: 10px; cursor: pointer; } .setting .chk input { width: 20px; height: 20px; accent-color: #58d44b; }
+
+/* ---- administrador / editor de mapas ---- */
+#adminBox { display: grid; gap: 12px; max-width: 560px; font-size: 15px; color: #dfe4ff; }
+#adminBox p { margin: 0; line-height: 1.45; } #adminBox .good { color: #8dfba8; } #adminBox .bad { color: #ff8a8a; } #adminBox .admhelp { color: var(--muted); font-size: 13px; }
+.admfield { display: grid; gap: 6px; font-size: 14px; color: var(--muted); } .admfield input { padding: 10px 12px; border-radius: 10px; border: 3px solid var(--ink); background: #11162e; color: #fff; font: inherit; }
+.admrow { display: flex; flex-wrap: wrap; gap: 10px; }
+#adminChip { position: absolute; left: 12px; bottom: 12px; padding: 4px 10px; border-radius: 8px; background: rgba(20,24,52,.85); border: 2px solid #ffd23f; color: #ffe27a; font-size: 12px; letter-spacing: .04em; pointer-events: none; }
+body.editing #adminChip { display: none; }
+#adminPal { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); width: min(780px, 96vw); padding: 8px 10px; pointer-events: auto; z-index: 20; }
+#adminPal .admtop { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 13px; color: #dfe4ff; }
+#adminPal .admbrush { display: flex; align-items: center; gap: 4px; } #adminPal .chip.on, .admblk.on { outline: 3px solid #ffd23f; }
+.admgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 4px; max-height: 24vh; overflow-y: auto; }
+.admblk { padding: 1px; border: 2px solid var(--ink); border-radius: 6px; background: #1b2142; cursor: pointer; line-height: 0; } .admblk canvas { width: 100%; image-rendering: pixelated; }
+body.editing #hotbar, body.editing #help { display: none; }

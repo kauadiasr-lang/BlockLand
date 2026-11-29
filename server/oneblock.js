@@ -62,7 +62,7 @@ export class OneBlockRoom extends BaseRoom {
     this.broadcast('chat', { from: '*', text: 'Vitória! O bloco chegou ao fim. Recomeçando...' });
   }
   reset() {
-    this.world = this.level.build(); this.edits.clear(); this.placed.clear(); this.breaks = 0; this.state.timer = 0; this.state.info = PHASES[0].name; this.state.winner = ''; this.state.phase = 'playing';
+    this.world = this.buildWorld(); this.edits.clear(); this.placed.clear(); this.breaks = 0; this.state.timer = 0; this.state.info = PHASES[0].name; this.state.winner = ''; this.state.phase = 'playing';
     this.broadcast('reset', {});
     this.state.players.forEach((p, id) => { Object.assign(p, { cp: B.DIRT, wool: 8, score: 0 }); this.teleport(id, { x: 0.5 + (Math.random() - 0.5) * 3, y: this.world.meta.top + 1, z: 0.5 + (Math.random() - 0.5) * 3 }); });
   }

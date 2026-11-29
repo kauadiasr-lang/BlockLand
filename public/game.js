@@ -3,6 +3,7 @@ import { LEVELS, TEAMS, getBoxes } from '/shared/world.js';
 import { B } from '/shared/blocks.js';
 import { advance, newBody, raycast, rayBox, MOVE } from '/shared/physics.js';
 import { makeAtlas, animateWater } from './textures.js';
+import { initAdmin } from './admin.js';
 import { ChunkManager } from './mesher.js';
 import { makeAvatar, labelSprite } from './avatar.js';
 import { createCustomizer } from './customizer.js';
@@ -128,11 +129,14 @@ const G = {
 scene.add(G.decor);
 G.paintSky = paintSky; G.skyDefault = SKY_DEFAULT; G.sun = sun;
 const SP = createStealPet({ G, scene, $, toast, banner, camera });
+const Admin = initAdmin({ G, $, toast, aim: () => aim(), raycast, atlas });
+G.mapEdits = new Map(); // edições do administrador recebidas do servidor ("x,y,z" -> id); reaplicadas sempre que o mapa é refeito
 
 function setupWorld(levelId) {
   if (G.cm) G.cm.dispose();
   G.levelId = levelId; setTimeout(() => modeTips(levelId), 300);
   G.world = LEVELS[levelId].build(); G.meta = G.world.meta;
+  for (const [k, id] of G.mapEdits) { const [x, y, z] = k.split(',').map(Number); G.world.set(x, y, z, id); }
   G.cm = new ChunkManager(scene, G.world, blockMat); G.cm.buildAll();
   buildDecor();
 }
@@ -236,7 +240,8 @@ async function connect(roomName) {
     clearPlayers(); G.tOff = null;
     const room = await G.client.joinOrCreate(roomName, { name: G.name, look, token: playerToken() });
     G.room = room; G.retry = 0;
-    setupWorld(roomName);
+    G.mapEdits = new Map(); setupWorld(roomName);
+    Admin.onJoin(room);
     const sp = G.meta.spawn; G.body = newBody(sp); G.face = 0; G.camY = null; G.jcSeen = G.jc; G.yaw = 0; G.pitch = 0;
     if (G.meta.block) { const bl = G.meta.block; G.yaw = Math.atan2(-(bl.x + 0.5 - sp.x), -(bl.z + 0.5 - sp.z)); G.pitch = -0.75; }
     if (roomName === 'stealpet') SP.attach(room); else { $('coinsHud').innerHTML = coinsHtml(); renderCoins(); }
@@ -278,6 +283,9 @@ async function connect(roomName) {
     room.onMessage('goto', (m) => { if (m.room) { toast('Entrando em ' + LEVELS[m.room].name + '...'); connect(m.room); } });
     room.onMessage('b', (m) => { const old = G.world.get(m.x, m.y, m.z); G.world.set(m.x, m.y, m.z, m.id); if (m.id === 0 && old) { burst(m.x + 0.5, m.y + 0.5, m.z + 0.5, blockColor(old), 10); if (old !== BL.TNT) sfx.breakBlock(); } else if (m.id) { burst(m.x + 0.5, m.y + 0.5, m.z + 0.5, blockColor(m.id), 4, 1.5, 1.2, 0.35); sfx.place(); } });
     room.onMessage('blocks', (m) => { for (let i = 0; i < m.list.length; i += 4) G.world.set(m.list[i], m.list[i + 1], m.list[i + 2], m.list[i + 3]); });
+    // edições do administrador: valem para todos os jogadores e já vêm aplicadas pelo servidor; aqui só guardo para refazer o mapa nos recomeços
+    room.onMessage('mapEdits', (m) => { for (let i = 0; i < m.list.length; i += 4) { G.mapEdits.set(`${m.list[i]},${m.list[i + 1]},${m.list[i + 2]}`, m.list[i + 3]); G.world.set(m.list[i], m.list[i + 1], m.list[i + 2], m.list[i + 3]); } });
+    room.onMessage('mb', (m) => { for (let i = 0; i < m.list.length; i += 4) { const k = `${m.list[i]},${m.list[i + 1]},${m.list[i + 2]}`; if (m.restore) G.mapEdits.delete(k); else G.mapEdits.set(k, m.list[i + 3]); G.world.set(m.list[i], m.list[i + 1], m.list[i + 2], m.list[i + 3]); } });
     room.onMessage('reset', () => { if (G.levelId) { const lvl = G.levelId; setupWorld(lvl); } });
     room.onMessage('kb', (m) => { if (G.body) { G.body.kx = m.kx; G.body.kz = m.kz; G.body.vy = m.vy; G.body.onGround = false; } });
     room.onMessage('burn', () => { sfx.hurt(); if (G.body) burst(G.body.x, G.body.y + 0.6, G.body.z, '#ff8a1c', 22, 6, 5, 0.9); });
@@ -523,7 +531,8 @@ function modeTips(mode) {
 }
 function setPage(p) {
   document.querySelectorAll('.nav').forEach((n) => n.classList.toggle('on', n.dataset.page === p));
-  ['home', 'modes', 'shop', 'help', 'settings'].forEach((x) => $('page-' + x).classList.toggle('hidden', x !== p));
+  ['home', 'modes', 'shop', 'help', 'settings', 'admin'].forEach((x) => $('page-' + x).classList.toggle('hidden', x !== p));
+  if (p === 'admin') Admin.refreshPage();
   if (p === 'help') renderHelp();
   if (p === 'home') renderCards($('homeCards'), MODES.filter((m) => m.badge));
   if (p === 'modes') renderCards($('modeList'), MODES);
@@ -576,7 +585,7 @@ addEventListener('mousemove', (e) => {
   const k = 0.0007 * S.sens;
   G.yaw -= e.movementX * k; G.pitch = Math.min(1.5, Math.max(-1.5, G.pitch - e.movementY * k));
 });
-addEventListener('wheel', (e) => { if (G.inGame && (G.levelId === 'bedwars' || G.levelId === 'skywars') && !G.shopOpen) { G.slot = (G.slot + (e.deltaY > 0 ? 1 : 4)) % 5; sfx.click(); } }, { passive: true });
+addEventListener('wheel', (e) => { if (G.inGame && !G.editor && (G.levelId === 'bedwars' || G.levelId === 'skywars') && !G.shopOpen) { G.slot = (G.slot + (e.deltaY > 0 ? 1 : 4)) % 5; sfx.click(); } }, { passive: true });
 canvas.addEventListener('mousedown', (e) => {
   if (!G.inGame || G.chatOpen || G.shopOpen) return;
   if (document.pointerLockElement !== canvas) { canvas.requestPointerLock?.(); return; }
@@ -593,6 +602,7 @@ function aim() {
   return { dir: [-Math.sin(G.yaw) * cp, Math.sin(G.pitch), -Math.cos(G.yaw) * cp], eye: [G.body.x, G.body.y + 1.6, G.body.z] };
 }
 function act(button, force) {
+  if (G.editor) { Admin.act(button); return; } // modo editor do administrador: quebra/coloca em qualquer lugar
   const now = performance.now();
   if (!force && now - G.lastAct[button] < (button === 0 ? 230 : 190)) return;
   G.lastAct[button] = now;
