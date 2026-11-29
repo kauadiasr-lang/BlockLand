@@ -2,10 +2,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import colyseus from 'colyseus';
 import { Schema, MapSchema, defineTypes } from '@colyseus/schema';
-import { B, isBed } from '../shared/blocks.js';
+import { B, isBed, bedColor } from '../shared/blocks.js';
 import { LEVELS, TEAMS, getBoxes } from '../shared/world.js';
 import { FACTORY, factoryCost, REBIRTH, rebirthCost, BIOMES, PETS, RARITIES, SIZES, MUTATIONS, EVENTS, rollEgg, petIncome, petValue, stealTime } from '../shared/pets.js';
-import { advance, advanceFly, newBody, CFG } from '../shared/physics.js';
+import { advance, advanceFly, newBody, CFG, raycast } from '../shared/physics.js';
 import { MapEdits, validBlock } from './mapedits.js';
 import * as Admin from './admin.js';
 import { sanitizeLook, PRESETS } from '../shared/looks.js';
@@ -467,6 +467,16 @@ export class BedwarsRoom extends BaseRoom {
     const p = this.state.players.get(c.sessionId);
     return this.state.phase === 'playing' && p && p.alive && !p.spectator ? p : null;
   }
+  // linha de visão: algum ponto do bloco tem que estar visível do olho do jogador sem outro bloco no meio
+  canSee(p, x, y, z) {
+    const eye = [p.x, p.y + 1.6, p.z];
+    for (const [ox, oy, oz] of [[0.5, 0.5, 0.5], [0.5, 0.9, 0.5], [0.5, 0.1, 0.5], [0.1, 0.5, 0.5], [0.9, 0.5, 0.5], [0.5, 0.5, 0.1], [0.5, 0.5, 0.9]]) {
+      const dx = x + ox - eye[0], dy = y + oy - eye[1], dz = z + oz - eye[2], d = Math.hypot(dx, dy, dz); if (d < 1e-6) return true;
+      const hit = raycast(this.world, eye, [dx / d, dy / d, dz / d], d + 0.05);
+      if (hit && hit.x === x && hit.y === y && hit.z === z) return true;
+    }
+    return false;
+  }
   inReach(p, x, y, z, r = BW.reach) {
     return Math.hypot(p.x - (x + 0.5), p.y + EYE - (y + 0.5), p.z - (z + 0.5)) <= r;
   }
@@ -542,8 +552,9 @@ export class BedwarsRoom extends BaseRoom {
     if (![x, y, z].every(Number.isFinite)) return;
     const id = this.world.get(x, y, z);
     if (id === B.AIR || !this.inReach(p, x, y, z)) return;
+    if (!this.canSee(p, x, y, z)) return; // não se quebra através de paredes: o escudo de lã em volta da cama precisa ser quebrado primeiro
     if (isBed(id)) {
-      const owner = TEAMS.find((t) => t.bed === id);
+      const owner = TEAMS.find((t) => t.bed === bedColor(id));
       if (!owner) return;
       if (owner.id === p.team) { c.send('deny', { text: 'Você não pode quebrar a própria cama!' }); return; }
       const mt = this.meta.teams.find((t) => t.id === owner.id);

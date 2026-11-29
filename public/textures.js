@@ -3,11 +3,11 @@ import { VARIANTS } from '/shared/blocks.js';
 
 // Atlas de texturas 32x32 em pixel art gerada por código: ruído periódico (sem emendas), cores por paleta,
 // relevo/biséis, rachaduras, veios e variantes por bloco para quebrar a repetição.
-export const TILE = 32, GRID = 8;
+export const TILE = 32, GRID = 10; // 100 tiles
 const BASE = [
   'grass_top', 'dirt', 'grass_side', 'stone', 'planks', 'planks_dark', 'log_side', 'log_top', 'leaves', 'blossom', 'sand', 'cobble', 'stone_brick', 'brick', 'path_top', 'obsidian',
   'wool_white', 'wool_red', 'wool_blue', 'wool_green', 'wool_yellow', 'wool_orange', 'wool_purple',
-  'gold', 'iron', 'diamond', 'emerald', 'lava', 'pad', 'pad_side', 'ice', 'chest_top', 'chest_side', 'bed_red', 'bed_blue', 'bed_green', 'bed_yellow', 'bed_red_side', 'bed_blue_side', 'bed_green_side', 'bed_yellow_side',
+  'gold', 'iron', 'diamond', 'emerald', 'lava', 'pad', 'pad_side', 'ice', 'chest_top', 'chest_side', 'bed_red', 'bed_blue', 'bed_green', 'bed_yellow', 'bed_red_side', 'bed_blue_side', 'bed_green_side', 'bed_yellow_side', 'bed_red_head', 'bed_blue_head', 'bed_green_head', 'bed_yellow_head',
   'checkpoint', 'finish', 'glass', 'lamp', 'flower_red', 'flower_yellow', 'flower_blue', 'tall_grass', 'tnt', 'tnt_top',
 ];
 export const TEX_NAMES = [...BASE];
@@ -160,16 +160,29 @@ const P = {
     for (const [x, y] of [[3, 3], [27, 3], [3, 27], [27, 27]]) { t.rect(x, y, 2, 2, mul(d, 0.7)); t.put(x, y, rgb(accent)); }
     t.rect(13, 13, 6, 6, mix(l, [255, 255, 255], 0.3), 120);
   },
-  bed(t, color, side) {
-    const c = rgb(color), n = makeNoise(t.seed, 8);
-    if (!side) {
-      t.fill((x, y) => { if (y < 11) return mul(rgb('#f4f4f8'), 0.95 + n(x, y) * 0.1 - (y > 8 ? 0.06 : 0)); return mul(c, 0.94 + n(x, y) * 0.12 + (y % 8 === 0 ? 0.1 : 0)); });
-      t.rect(0, 11, TILE, 1, mul(c, 0.7)); for (let x = 3; x < TILE; x += 8) for (let y = 14; y < TILE; y += 8) t.put(x, y, mul(c, 1.25));
-      t.bevel([255, 255, 255], mul(c, 0.55), 1);
-    } else {
-      t.fill((x, y) => (y < 17 ? mul(c, 0.92 + n(x, y) * 0.14 + (y % 8 === 0 ? 0.1 : 0)) : mul(rgb('#a4753f'), 0.9 + n(x, y) * 0.2)));
-      t.rect(0, 17, TILE, 1, rgb('#5e3e1a')); t.rect(0, 31, TILE, 1, rgb('#5e3e1a'));
+  // Cama: 3 telas. "head" = cabeceira vista de cima (travesseiro + cabeceira de madeira), "foot" = pé (cobertor + pé de madeira),
+  // "side" = laterais (só a parte de baixo da textura aparece, pois a cama é baixa: cobertor caído e armação de madeira).
+  // Desenhadas com a cabeceira para CIMA e giradas depois (ver paint()), pois cada cor de time tem a cama virada para um lado.
+  bed(t, color, kind) {
+    const c = rgb(color), n = makeNoise(t.seed, 8), wood = rgb('#8a5a2b'), woodDark = rgb('#5e3b1a'), sheet = rgb('#f3efe6');
+    const blanket = (x, y) => { const q = (((x + y) % 8) + 8) % 8, r = (((x - y) % 8) + 8) % 8; return mul(c, 0.93 + n(x, y) * 0.1 + (q === 0 || r === 0 ? 0.09 : 0)); }; // acolchoado em losangos
+    if (kind === 'side') {
+      t.fill((x, y) => { if (y < 14) return mul(c, 0.9); if (y < 16) return mul(sheet, 0.95); if (y < 26) return mul(c, 0.82 + n(x, y) * 0.12 - (y > 22 ? 0.08 : 0)); return mul(wood, 0.88 + n(x, y) * 0.2); });
+      t.rect(0, 26, TILE, 1, woodDark); t.rect(0, 31, TILE, 1, woodDark); for (let x = 0; x < TILE; x += 8) t.rect(x, 27, 1, 4, woodDark); // tábuas
+      t.rect(0, 16, TILE, 1, mul(c, 0.62));
+      return;
     }
+    // base de cima: bordas de lençol branco nas laterais, cobertor no meio
+    t.fill((x, y) => (x < 2 || x > TILE - 3 ? mul(sheet, 0.96 + n(x, y) * 0.06) : blanket(x, y)));
+    if (kind === 'head') {
+      t.fill((x, y) => { const pillow = y >= 4 && y <= 14 && x >= 3 && x <= TILE - 4; if (y < 4) return mul(wood, 0.85 + n(x, y) * 0.25) ; if (pillow) { const edge = y === 4 || y === 14 || x === 3 || x === TILE - 4; const k = 0.97 + n(x, y) * 0.06 - (edge ? 0.12 : 0) - (y > 11 ? 0.04 : 0); return mul(sheet, k); } return t.get(x, y).slice(0, 3); });
+      t.rect(0, 3, TILE, 1, woodDark); // base da cabeceira
+      t.rect(4, 15, TILE - 8, 1, mul(c, 0.6)); // dobra do cobertor sob o travesseiro
+    } else { // pé: pé da cama de madeira na ponta de baixo
+      t.fill((x, y) => (y >= TILE - 4 ? mul(wood, 0.85 + n(x, y) * 0.25) : t.get(x, y).slice(0, 3)));
+      t.rect(0, TILE - 5, TILE, 1, woodDark); t.rect(0, 5, TILE, 1, mul(c, 0.68)); // dobra do cobertor perto da cabeceira
+    }
+    t.bevel(mul(sheet, 1.0), mul(c, 0.55), 1);
   },
   checkpoint(t) {
     t.fill((x, y) => mix(rgb('#35b857'), rgb('#7be09a'), makeNoise(t.seed, 4)(x, y) * 0.5));
@@ -244,6 +257,11 @@ const P = {
   },
 };
 
+// gira o tile em quartos de volta no sentido horário
+function rotateTile(t, turns) {
+  for (let k = 0; k < ((turns % 4) + 4) % 4; k++) { const src = t.d.slice(); for (let y = 0; y < TILE; y++) for (let x = 0; x < TILE; x++) { const from = (y * TILE + x) * 4, to = (x * TILE + (TILE - 1 - y)) * 4; for (let q = 0; q < 4; q++) t.d[to + q] = src[from + q]; } }
+}
+
 function paint(name) {
   const [baseName, vs] = name.match(/^(.*?)(?:_(\d))?$/).slice(1), variant = vs ? +vs : 0;
   const base = VARIANTS[baseName] && vs ? baseName : name;
@@ -254,7 +272,12 @@ function paint(name) {
   else if (base === 'iron') P.metal(t, '#f4f6fc', '#9aa2b8', '#ffffff');
   else if (base === 'diamond') P.metal(t, '#b6fbff', '#28aac4', '#ffffff');
   else if (base === 'emerald') P.metal(t, '#8dfba8', '#17a04a', '#eafff0');
-  else if (base.startsWith('bed_')) { const col = { red: '#d93a3a', blue: '#3a6ce0', green: '#46bd50', yellow: '#f2cf3c' }[base.split('_')[1]]; P.bed(t, col, base.endsWith('_side')); }
+  else if (base.startsWith('bed_')) {
+    const [, cname, part] = base.split('_'), col = { red: '#d93a3a', blue: '#3a6ce0', green: '#46bd50', yellow: '#f2cf3c' }[cname];
+    P.bed(t, col, part === 'side' ? 'side' : part === 'head' ? 'head' : 'foot');
+    // sentido da cama no mapa: a cabeceira fica na ponta de fora da ilha. Vermelho +z (embaixo da textura), azul -z (em cima), verde +x (direita), amarelo -x (esquerda)
+    if (part !== 'side') rotateTile(t, { red: 2, blue: 0, green: 1, yellow: 3 }[cname]);
+  }
   else if (base.startsWith('flower_')) { const m = { red: ['#ff4d5e', '#ffd23f'], yellow: ['#ffd23f', '#ff8a1c'], blue: ['#4d8dff', '#ffffff'] }[base.split('_')[1]]; P.flower(t, m[0], m[1]); }
   else (P[base] || P.stone)(t, variant);
   return t;

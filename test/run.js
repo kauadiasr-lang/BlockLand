@@ -12,7 +12,7 @@ import { buildPetWorld } from '../shared/world.js';
 import { sanitizeLook, DEFAULT_LOOK, HAIR, HEAD_ITEMS } from '../shared/looks.js';
 import { BIOMES, PETS, MUTATIONS, EVENTS, rollEgg, petIncome, stealTime } from '../shared/pets.js';
 import { buildObby, buildHub, buildBedwars, OBBY_PLATFORMS, getBoxes, TEAMS } from '../shared/world.js';
-import { B } from '../shared/blocks.js';
+import { B, isBed } from '../shared/blocks.js';
 import { stepPlayer, advance, newBody, raycast, MOVE, STATE, FLY, advanceFly, overlapsWorld } from '../shared/physics.js';
 import { makeHistory, record, decide, clearHistory, applyCorrection } from '../shared/reconcile.js';
 
@@ -383,16 +383,40 @@ try {
 
   // destruir cama do inimigo e vencer
   const enemy = room.meta.teams.find((t) => t.id === pb().team);
-  const [bx, by, bz] = enemy.bed[0];
-  room.teleport(A.sessionId, { x: bx + 0.5, y: by + 1, z: bz + 3.5 });
+  const [bx, by, bz] = enemy.bed[0], [hx, hy, hz] = enemy.bed[1];
+  assert.ok(isBed(room.world.get(bx, by, bz)) && isBed(room.world.get(hx, hy, hz)) && room.world.get(bx, by, bz) !== room.world.get(hx, hy, hz), 'cama de 2 blocos: pé e cabeceira diferentes');
+  // a cama fica FORA da casa, CENTRALIZADA bem em frente da porta (-8 e -9 do centro da ilha, no eixo da entrada)
+  const alongX = Math.abs(enemy.cx) > Math.abs(enemy.cz), relO = (x, z) => (alongX ? (x - enemy.cx) * Math.sign(enemy.cx) : (z - enemy.cz) * Math.sign(enemy.cz)), relP = (x, z) => (alongX ? z - enemy.cz : x - enemy.cx);
+  assert.ok([relO(bx, bz), relO(hx, hz)].every((o) => o <= -8 && o >= -9) && relP(bx, bz) === 0 && relP(hx, hz) === 0, `cama em frente da porta, no eixo da entrada (o=${relO(bx, bz)},${relO(hx, hz)} lateral=${relP(bx, bz)})`);
+  assert.ok(Math.hypot(bx, bz) < Math.hypot(enemy.cx, enemy.cz), 'a cama fica do lado do centro do mapa (virada para a porta), não atrás da casa');
+  // blocos do mapa (a casa) NÃO quebram; só os postos por jogadores (o escudo de lã da cama)
+  const wallPos = (() => { for (let dx = -7; dx <= 7; dx++) for (let dz = -7; dz <= 7; dz++) for (const dy of [1, 2]) { const x = enemy.cx + dx, z = enemy.cz + dz, y = by + dy; if (room.world.get(x, y, z) === B.PLANKS && !enemy.shield.some(([sx, sy, sz]) => sx === x && sy === y && sz === z)) return [x, y, z]; } return null; })();
+  assert.ok(wallPos, 'a casa tem paredes de tábua');
+  const [wx0, wy0, wz0] = wallPos; room.teleport(A.sessionId, { x: wx0 + 0.5, y: Math.floor(room.world.min[1]) + by + 0, z: wz0 + 0.5 }); // dentro da casa, ao lado da parede
+  room.teleport(A.sessionId, { x: wx0 + (wx0 > enemy.cx ? -1.5 : 1.5), y: by, z: wz0 + 0.5 });
   room.teleport(Bb.sessionId, { x: enemy.spawn.x, y: enemy.spawn.y, z: enemy.spawn.z });
   await wait(250);
-  const wall = enemy.shield.find(([x, y, z]) => y === by + 1 && Math.hypot(x - bx, z - bz) <= 2);
-  assert.ok(wall || enemy.shield.length > 20, 'casinha tem paredes quebráveis');
-  const [wx2, wy2, wz2] = enemy.shield.find(([x, y, z]) => y === by && Math.hypot(x - bx, z - bz) <= 3 && room.world.get(x, y, z) !== 0);
-  A.send('break', { x: wx2, y: wy2, z: wz2 }); await wait(200);
-  assert.equal(room.world.get(wx2, wy2, wz2), B.AIR, 'parede da casinha quebra');
-  assert.ok(room.state.teams.get(pb().team).bed, 'quebrar a parede não destrói a cama');
+  A.send('break', { x: wx0, y: wy0, z: wz0 }); await wait(250);
+  assert.equal(room.world.get(wx0, wy0, wz0), B.PLANKS, 'a parede da casa NÃO quebra (bloco do mapa)');
+  // escudo de lã em volta da cama: bloqueia a linha de visão. De lado, o jogador não consegue quebrar a cama por trás da lã.
+  const sideX = Math.abs(enemy.cx) > Math.abs(enemy.cz) ? 0 : 3, sideZ = Math.abs(enemy.cx) > Math.abs(enemy.cz) ? 3 : 0;
+  room.teleport(A.sessionId, { x: bx + 0.5 + sideX, y: by, z: bz + 0.5 + sideZ });
+  await wait(250);
+  assert.ok(enemy.shield.length >= 18 && enemy.shield.every(([x, y, z]) => room.world.get(x, y, z) === enemy.wool), 'escudo de lã do time em volta da cama');
+  A.send('break', { x: bx, y: by, z: bz }); await wait(250);
+  assert.ok(room.state.teams.get(pb().team).bed, 'não dá para quebrar a cama por trás do escudo de lã (sem linha de visão)');
+  // cava o escudo: quebra o que estiver entre o olho e a cama (só blocos postos por jogadores quebram) até enxergar a cama
+  let dug = 0;
+  for (let k = 0; k < 14; k++) {
+    const pl = room.state.players.get(A.sessionId), eye = [pl.x, pl.y + 1.6, pl.z], tx = bx + 0.5 - eye[0], ty = by + 0.3 - eye[1], tz = bz + 0.5 - eye[2], dd = Math.hypot(tx, ty, tz);
+    const hit = raycast(room.world, eye, [tx / dd, ty / dd, tz / dd], dd + 0.5);
+    if (!hit || (hit.x === bx && hit.y === by && hit.z === bz)) break;
+    assert.equal(room.world.get(hit.x, hit.y, hit.z), enemy.wool, 'o que está na frente da cama é lã do escudo');
+    A.send('break', { x: hit.x, y: hit.y, z: hit.z }); await wait(130); dug++;
+  }
+  assert.ok(dug >= 1 && enemy.shield.some(([x, y, z]) => room.world.get(x, y, z) === B.AIR), 'a lã do escudo quebra (foi posta pelo time): ' + dug + ' blocos');
+  assert.ok(room.state.teams.get(pb().team).bed, 'quebrar o escudo não destrói a cama');
+  // pelo pé OU pela cabeceira
   A.send('break', { x: bx, y: by, z: bz });
   await until(() => !room.state.teams.get(pb().team).bed, 3000, 'cama destruída');
   console.log('ok cama destruída');
@@ -414,7 +438,7 @@ try {
     const human = rb.state.players.get(S1.sessionId), bot0 = rb.state.players.get(bots[0]); human.shield = 0; human.hp = 20;
     rb.teleport(S1.sessionId, { x: bot0.x + 1.2, y: bot0.y, z: bot0.z }); await until(() => human.hp < 20, 8000, 'robô bate no jogador');
     // incursão: robô com lã atravessa o vazio construindo ponte até a cama inimiga
-    const raider = rb.brains.get(bots[1]), rp = rb.state.players.get(bots[1]); rp.wool = 64; rp.sword = 2; raider.raidAt = 0; raider.cycle = 1; raider.mode = 'farm'; raider.modeT = 99;
+    const raider = rb.brains.get(bots[1]), rp = rb.state.players.get(bots[1]); rp.wool = 64; rp.sword = 2; raider.raidAt = 0; raider.cycle = 0; raider.mode = 'farm'; raider.modeT = 99;
     rb.state.players.forEach((q, id) => { if (id !== bots[1]) q.shield = 3600; });
     await until(() => raider.mode === 'raid' || raider.mode === 'loot', 5000, 'robô decide a incursão');
     const placed0 = rb.placed.size; let moved = 0; const p0 = [rp.x, rp.z];

@@ -271,3 +271,11 @@ Existe **uma única conta de administrador**, que só pode ser criada **uma vez*
 "Todos os servidores" = todas as salas daquele modo neste serviço. Se o serviço rodasse em várias instâncias separadas, cada uma teria o seu conjunto; no plano grátis é uma só.
 
 Variáveis: `ADMIN_PASSWORD_HASH`, `ADMIN_SETUP_CODE`, `ADMIN_FILE`, `MAPS_FILE`. Teste automático: `node test/admin.mjs` (também roda no `npm test`).
+
+## Bedwars: camas, casas e robôs (revisão)
+- **A cama fica FORA da casa, centralizada bem em frente da porta**, no eixo da entrada (8 e 9 blocos do centro da ilha, do lado do centro do mapa). Ela tem **2 blocos** (pé e cabeceira, com a cabeceira virada para a casa), é **baixa** (9/16 de bloco) e dá para andar por cima; a mira enxerga e o servidor quebra qualquer das metades.
+- **Textura nova**: cobertor acolchoado na cor do time, travesseiro, cabeceira e pé de madeira, laterais com cobertor caído e armação. A textura de cima é girada por time, pois cada cama aponta para um lado.
+- **Escudo de lã**: um anel de lã do time, em 2 camadas, em volta da cama (topo aberto, para a cama aparecer). Só ele quebra. Para quebrar a cama é preciso **linha de visão**: o servidor recusa quebrar através de blocos.
+- **O mapa não quebra**: a casa e tudo que vem no mapa são **inquebráveis**; só blocos postos por jogadores (e o escudo) quebram.
+- **Robôs**: saem da casa pela porta, fazem ponte até a ilha inimiga, vão até o ponto ao lado da cama, **escavam o anel de lã** (olhando o que está entre eles e a cama) e quebram a cama; também **repõem o anel da própria cama** e vigiam em volta dela. Não quebram o escudo do próprio time e voltam para casa com lã de reserva. Testes: `node test/bedwars-bots.mjs` (sai da casa, quebra a cama, repõe o escudo) e as partidas simuladas de `tools/simbots.mjs` (2 a 4 camas quebradas por robôs em 3 a 11 min).
+- **Texturas**: rachaduras e brilhos eram gravados com transparência e abriam buracos nos blocos (madeira, diamante, esmeralda, ouro, ferro, pedra...). Agora são misturados à cor do bloco; há teste automático no `npm run e2e` (só vidro, flores, mato e folhagem são vazados de propósito).

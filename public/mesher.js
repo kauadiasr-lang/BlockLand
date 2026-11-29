@@ -85,11 +85,12 @@ export class ChunkManager {
         const nb = w.get(x + f.n[0], y + f.n[1], z + f.n[2]);
         if (nb !== 0 && (!isTransparent(nb) || nb === id)) continue;
         const [u0, v0, u1, v1] = rect(texName(def.tex[f.t], x, y, z));
-        const base = pos.length / 3, ao = [];
+        const base = pos.length / 3, ao = [], low = def.low || 1; // low = altura do bloco (camas: 9/16)
         for (let i = 0; i < 4; i++) {
           const c = f.c[i];
-          pos.push(x + c[0], y + c[1], z + c[2]);
-          uvs.push(f.uv[i][0] ? u1 : u0, f.uv[i][1] ? v1 : v0);
+          pos.push(x + c[0], y + c[1] * low, z + c[2]);
+          // laterais de um bloco baixo mostram só a parte de baixo da textura
+          uvs.push(f.uv[i][0] ? u1 : u0, f.uv[i][1] ? (f.n[1] === 0 && low < 1 ? v0 + (v1 - v0) * low : v1) : v0);
           let a = 3;
           if (!def.emissive) { // oclusão ambiente por vértice
             const axes = [0, 1, 2].filter((q) => f.n[q] === 0), [a1, a2] = axes;

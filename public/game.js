@@ -174,7 +174,7 @@ function buildDecor() {
         npc.position.set(n.x, n.y, n.z); npc.rotation.y = Math.atan2(n.x - t.cx, n.z - t.cz) + Math.PI;
         npc.userData.set({ sword: 0, armor: 0, team: label === 'Loja' ? '#7a4b1c' : '#3a2f6a' }); add(npc); G.items.push({ obj: npc, kind: 'npc' });
       });
-      const l = labelSprite(`Cama ${t.name}`, { size: 1.0, color: t.color, depth: true }); l.position.set(t.bed[0][0] + 1, t.bed[0][1] + 3, t.bed[0][2] + 0.5); add(l);
+      const l = labelSprite(`Cama ${t.name}`, { size: 1.0, color: t.color, depth: true }); l.position.set((t.bed[0][0] + t.bed[1][0]) / 2 + 0.5, t.bed[0][1] + 3.2, (t.bed[0][2] + t.bed[1][2]) / 2 + 0.5); add(l);
       const iron = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.12, 0.2), new THREE.MeshBasicMaterial({ color: '#f1f2f8' })); iron.position.set(t.gen.x - 0.5, t.gen.y + 1.3, t.gen.z); add(iron); G.items.push({ obj: iron, kind: 'spin' });
       const gold = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.12, 0.2), new THREE.MeshBasicMaterial({ color: '#ffd23f' })); gold.position.set(t.gen.x + 0.5, t.gen.y + 1.3, t.gen.z); add(gold); G.items.push({ obj: gold, kind: 'spin' });
     });

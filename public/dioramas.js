@@ -37,9 +37,9 @@ const SCENES = {
   },
   bedwars(w, extra) {
     island(w, 0, 0, 8, 6, 5); island(w, 13, -9, 8, 3, 3);
-    w.set(-2, 8, 0, B.BED_RED); w.set(-2, 8, 1, B.BED_RED); w.fill(-3, 8, -1, -3, 8, 2, B.WOOL_RED); w.fill(-3, 9, 0, -3, 9, 1, B.WOOL_RED);
+    w.set(-2, 8, 0, B.BED_RED); w.set(-2, 8, 1, B.BED_RED_HEAD); w.fill(-3, 8, -1, -3, 8, 2, B.WOOL_RED); w.fill(-3, 9, 0, -3, 9, 1, B.WOOL_RED);
     w.set(2, 7, 0, B.IRON); w.set(3, 8, 3, B.DIAMOND); w.set(2, 8, 3, B.GOLD);
-    w.set(13, 8, -9, B.BED_BLUE); w.set(14, 8, -9, B.BED_BLUE);
+    w.set(13, 8, -9, B.BED_BLUE); w.set(13, 8, -10, B.BED_BLUE_HEAD);
     for (let i = 0; i < 5; i++) w.set(5 + i * 2 - (i > 2 ? 0 : 0), 7, -3 - i, B.WOOL_BLUE);
     const sword = new THREE.Group(); const bl = new THREE.Mesh(new THREE.BoxGeometry(0.25, 3, 0.25), new THREE.MeshBasicMaterial({ color: 0xd8dde8 })); const gd = new THREE.Mesh(new THREE.BoxGeometry(1, 0.25, 0.3), new THREE.MeshBasicMaterial({ color: 0x8a5a2b })); gd.position.y = -1.2; sword.add(bl, gd); sword.position.set(1, 11, 0); sword.rotation.z = -0.4; extra.push(sword);
     return { c: [5, 8, -3], d: 34, dir: [0.7, 0.6, 1] };

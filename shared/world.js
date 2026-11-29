@@ -24,6 +24,8 @@ export class World {
     return true;
   }
   solid(x, y, z) { const id = this.get(x, y, z); return id !== B.AIR && !BLOCKS[id]?.nonSolid; }
+  // o que a mira enxerga: blocos sólidos e os "pickable" (camas: dá para andar por elas, mas dá para mirar e quebrar)
+  pick(x, y, z) { const id = this.get(x, y, z); return id !== B.AIR && (!BLOCKS[id]?.nonSolid || !!BLOCKS[id]?.pickable); }
   fill(x0, y0, z0, x1, y1, z1, id) {
     for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) this.set(x, y, z, id);
   }
@@ -311,13 +313,14 @@ export function buildBedwars() {
       if (d < 7) w.set(cx + dx, top - 5, cz + dz, B.COBBLE);
       if (d < 4.5) w.set(cx + dx, top - 6, cz + dz, B.COBBLE);
     }
-    // cama (2 blocos) na borda de trás da ilha + escudo de lã em volta (quebrável: o servidor marca como "posto")
     // casa do time: quadrada (13x13) e CENTRADA no gerador, com a frente totalmente aberta (entrada larga de 7 blocos
-    // sob uma viga), pilares de tronco, paredes de tábua com janelas e telhado em degraus. Gerador, lojas e cama
-    // ficam dentro. Tudo (menos o piso) é quebrável: o servidor marca como "posto".
+    // sob uma viga), pilares de tronco, paredes de tábua com janelas e telhado em degraus. Gerador e lojas ficam dentro.
+    // A casa e tudo do mapa são INQUEBRÁVEIS (só blocos postos por jogadores quebram). A CAMA fica FORA da casa, CENTRALIZADA
+    // bem em frente da porta (no meio da ilha, no eixo da entrada), com a cabeceira virada para a casa e um anel de lã do time em
+    // volta (esse escudo sim é quebrável).
     const shield = [];
     const pt = (o, p) => (oz !== 0 ? [cx + p, cz + oz * o] : [cx + ox * o, cz + p]); // o = para fora, p = lateral
-    const put = (o, p, y, id, keep) => { const [x, z] = pt(o, p); w.set(x, y, z, id); if (!keep) shield.push([x, y, z]); };
+    const put = (o, p, y, id) => { const [x, z] = pt(o, p); w.set(x, y, z, id); };
     const O0 = -6, O1 = 6, P0 = -6, P1 = 6, H = 5, EW = 3; // centrada em (0,0); EW = meia largura da entrada
     for (let o = O0; o <= O1; o++) for (let p = P0; p <= P1; p++) {
       const front = o === O0, back = o === O1, side = p === P0 || p === P1, corner = (front || back) && side, wall = front || back || side;
@@ -339,8 +342,6 @@ export function buildBedwars() {
     }
     // pilares de tronco ladeando a entrada
     [-(EW + 1), EW + 1].forEach((p) => { for (let y = top; y < top + H; y++) put(O0, p, y, B.LOG); });
-    // cama no fundo, centralizada, no sentido da profundidade (cabeceira na parede)
-    put(O1 - 1, 0, top, t.bed, true); put(O1 - 2, 0, top, t.bed, true);
     // lampiões e luminárias
     [[O0 + 1, P0 + 1], [O0 + 1, P1 - 1], [O1 - 1, P0 + 1], [O1 - 1, P1 - 1], [0, P0 + 1], [0, P1 - 1], [O1 - 1, 0]].forEach(([o, p]) => put(o, p, top + H - 1, B.LAMP));
     // ---- decoração interna ----
@@ -356,15 +357,25 @@ export function buildBedwars() {
     [-4, 4].forEach((o) => [-5, 5].forEach((p) => { put(o, p, top + 2, t.wool); put(o, p, top + 3, t.wool); }));
     // ---- decoração externa ----
     // canteiros de flor e arbustos ladeando a entrada
-    [-(EW + 2), EW + 2].forEach((p, i) => { for (let k = 0; k < 3; k++) { const [fx, fz] = pt(O0 - 1 - k, p); if (Math.hypot(fx - cx, fz - cz) > 10.2) continue; w.set(fx, top, fz, k === 1 ? B.LEAVES : flowers[(i + k) % 3]); shield.push([fx, top, fz]); } });
+    [-(EW + 2), EW + 2].forEach((p, i) => { for (let k = 0; k < 3; k++) { const [fx, fz] = pt(O0 - 1 - k, p); if (Math.hypot(fx - cx, fz - cz) > 10.2) continue; w.set(fx, top, fz, k === 1 ? B.LEAVES : flowers[(i + k) % 3]); } });
     // caminho de pedra em direção ao meio
     for (let o = O0 - 1; o >= O0 - 3; o--) for (let p = -1; p <= 1; p++) { const [fx, fz] = pt(o, p); if (Math.hypot(fx - cx, fz - cz) <= 10.4) w.set(fx, top - 1, fz, B.PATH); }
     // bandeirolas de lã nas laterais externas
-    [-1, 1].forEach((sd) => { const p = sd * (P1 + 1); for (let y = top; y < top + 3; y++) { const [fx, fz] = pt(0, p); if (Math.hypot(fx - cx, fz - cz) <= 10.2) { w.set(fx, y, fz, y === top + 2 ? t.wool : B.FENCE); shield.push([fx, y, fz]); } } });
+    [-1, 1].forEach((sd) => { const p = sd * (P1 + 1); for (let y = top; y < top + 3; y++) { const [fx, fz] = pt(0, p); if (Math.hypot(fx - cx, fz - cz) <= 10.2) { w.set(fx, y, fz, y === top + 2 ? t.wool : B.FENCE); } } });
     // gerador de ferro e ouro no centro da casa
     [[-1, B.IRON], [0, B.IRON], [1, B.GOLD]].forEach(([p, id]) => { const [gx, gz] = pt(0, p); w.set(gx, top - 1, gz, id); });
     [[-8, -6], [-8, 6]].forEach(([o, p]) => { const [lx, lz] = pt(o, p); if (Math.hypot(lx - cx, lz - cz) < 10.4) lampPost(lx, lz); });
-    const b1 = [...pt(O1 - 1, 0)], b2 = [...pt(O1 - 2, 0)]; b1.splice(1, 0, top); b2.splice(1, 0, top);
+    // cama FORA da casa, CENTRALIZADA bem em frente da porta, no eixo da entrada: a cabeceira fica do lado da casa e o pé do lado do
+    // centro do mapa. O = para fora; a frente da casa é O0 (negativo), então a cama fica em -8 (cabeceira) e -9 (pé).
+    const BED_HEAD = O0 - 2, BED_FOOT = O0 - 3; // -8 e -9 (a ilha vai até ~10,4)
+    { const [fx, fz] = pt(BED_FOOT, 0), [hx, hz] = pt(BED_HEAD, 0); w.set(fx, top, fz, t.bed); w.set(hx, top, hz, t.bed + (B.BED_RED_HEAD - B.BED_RED)); }
+    // escudo de lã do time em volta da cama (laterais, atrás, entre a cama e a casa e por cima): é o que os inimigos precisam quebrar
+    for (let o = BED_FOOT - 1; o <= BED_HEAD + 1; o++) for (let p = -1; p <= 1; p++) for (let y = top; y <= top + 1; y++) {
+      const isBed = p === 0 && (o === BED_FOOT || o === BED_HEAD); if (isBed) continue; // a cama (e o espaço em cima dela) fica livre: dá para vê-la; o escudo é o anel de 2 camadas em volta
+      const [sx, sz] = pt(o, p); if (Math.hypot(sx - cx, sz - cz) > 10.6) continue; // fica sobre a ilha
+      w.set(sx, y, sz, t.wool); shield.push([sx, y, sz]);
+    }
+    const b1 = [...pt(BED_FOOT, 0)], b2 = [...pt(BED_HEAD, 0)]; b1.splice(1, 0, top); b2.splice(1, 0, top);
     // lojas: itens de um lado, melhorias do outro, com cerquinha e piso de madeira
     const px = oz !== 0 ? 1 : 0, pz = ox !== 0 ? 1 : 0;
     const shop = { x: cx + 0.5 + px * 3, y: top, z: cz + 0.5 + pz * 3 }, upg = { x: cx + 0.5 - px * 3, y: top, z: cz + 0.5 - pz * 3 };

@@ -6,6 +6,7 @@ export const B = {
   BED_RED: 19, BED_BLUE: 20, BED_GREEN: 21, BED_YELLOW: 22,
   CHECKPOINT: 23, FINISH: 24, GLASS: 25, BRICK: 26, COBBLE: 27,
   STONE_BRICK: 28, PATH: 29, FENCE: 30, LAMP: 31, BLOSSOM: 32, WATER: 33, FLOWER_RED: 34, FLOWER_YELLOW: 35, FLOWER_BLUE: 36, TALL_GRASS: 37, TNT: 38, EMERALD: 39, LAVA: 40, PAD: 41, ICE: 42, CHEST: 43,
+  BED_RED_HEAD: 44, BED_BLUE_HEAD: 45, BED_GREEN_HEAD: 46, BED_YELLOW_HEAD: 47, // cabeceira de cada cama (os ids BED_* antigos são o pé)
 };
 
 export const BLOCKS = {
@@ -27,10 +28,10 @@ export const BLOCKS = {
   [B.GOLD]: { name: 'Ouro', tex: ['gold', 'gold', 'gold'] },
   [B.IRON]: { name: 'Ferro', tex: ['iron', 'iron', 'iron'] },
   [B.DIAMOND]: { name: 'Diamante', tex: ['diamond', 'diamond', 'diamond'] },
-  [B.BED_RED]: { name: 'Cama vermelha', tex: ['bed_red', 'planks', 'bed_red_side'] },
-  [B.BED_BLUE]: { name: 'Cama azul', tex: ['bed_blue', 'planks', 'bed_blue_side'] },
-  [B.BED_GREEN]: { name: 'Cama verde', tex: ['bed_green', 'planks', 'bed_green_side'] },
-  [B.BED_YELLOW]: { name: 'Cama amarela', tex: ['bed_yellow', 'planks', 'bed_yellow_side'] },
+  [B.BED_RED]: { name: 'Cama vermelha', tex: ['bed_red', 'planks', 'bed_red_side'], low: 0.5625, nonSolid: true, pickable: true, transparent: true },
+  [B.BED_BLUE]: { name: 'Cama azul', tex: ['bed_blue', 'planks', 'bed_blue_side'], low: 0.5625, nonSolid: true, pickable: true, transparent: true },
+  [B.BED_GREEN]: { name: 'Cama verde', tex: ['bed_green', 'planks', 'bed_green_side'], low: 0.5625, nonSolid: true, pickable: true, transparent: true },
+  [B.BED_YELLOW]: { name: 'Cama amarela', tex: ['bed_yellow', 'planks', 'bed_yellow_side'], low: 0.5625, nonSolid: true, pickable: true, transparent: true },
   [B.CHECKPOINT]: { name: 'Checkpoint', tex: ['checkpoint', 'checkpoint', 'checkpoint'] },
   [B.FINISH]: { name: 'Chegada', tex: ['finish', 'finish', 'finish'] },
   [B.GLASS]: { name: 'Vidro', tex: ['glass', 'glass', 'glass'], transparent: true },
@@ -51,11 +52,18 @@ export const BLOCKS = {
   [B.CHEST]: { name: 'Baú', tex: ['chest_top', 'chest_top', 'chest_side'] },
   [B.EMERALD]: { name: 'Esmeralda', tex: ['emerald', 'emerald', 'emerald'] },
   [B.TNT]: { name: 'TNT', tex: ['tnt_top', 'tnt_top', 'tnt'] },
+  // Camas: modelo baixo (9/16 de bloco), de 2 blocos (pé + cabeceira). Dá para andar por cima ("nonSolid"), mas o raio da mira as
+  // enxerga ("pickable") e o servidor as quebra. As texturas de cima são giradas por cor, pois cada time tem a cama num sentido.
+  [B.BED_RED_HEAD]: { name: 'Cabeceira vermelha', tex: ['bed_red_head', 'planks', 'bed_red_side'], low: 0.5625, nonSolid: true, pickable: true, transparent: true },
+  [B.BED_BLUE_HEAD]: { name: 'Cabeceira azul', tex: ['bed_blue_head', 'planks', 'bed_blue_side'], low: 0.5625, nonSolid: true, pickable: true, transparent: true },
+  [B.BED_GREEN_HEAD]: { name: 'Cabeceira verde', tex: ['bed_green_head', 'planks', 'bed_green_side'], low: 0.5625, nonSolid: true, pickable: true, transparent: true },
+  [B.BED_YELLOW_HEAD]: { name: 'Cabeceira amarela', tex: ['bed_yellow_head', 'planks', 'bed_yellow_side'], low: 0.5625, nonSolid: true, pickable: true, transparent: true },
   [B.TALL_GRASS]: { name: 'Mato', tex: ['tall_grass', 'tall_grass', 'tall_grass'], transparent: true, cross: true, nonSolid: true },
 };
 // variantes de textura (escolhidas por posição para quebrar a repetição)
 export const VARIANTS = { grass_top: 3, dirt: 2, stone: 3, sand: 2, leaves: 2, cobble: 2, blossom: 2 };
 
-export const isBed = (id) => id >= B.BED_RED && id <= B.BED_YELLOW;
+export const isBed = (id) => (id >= B.BED_RED && id <= B.BED_YELLOW) || (id >= B.BED_RED_HEAD && id <= B.BED_YELLOW_HEAD);
+export const bedColor = (id) => (id >= B.BED_RED_HEAD ? id - B.BED_RED_HEAD + B.BED_RED : id); // id do pé da cama da mesma cor
 export const isSolidBlock = (id) => id !== B.AIR && !BLOCKS[id]?.nonSolid;
 export const isTransparent = (id) => id === B.AIR || !!BLOCKS[id]?.transparent;

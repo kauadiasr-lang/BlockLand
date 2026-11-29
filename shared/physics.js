@@ -12,7 +12,7 @@ export function raycast(world, o, d, maxDist) {
   let tz = d[2] === 0 ? Infinity : (sz > 0 ? z + 1 - o[2] : o[2] - z) * dz;
   let face = [0, 0, 0], t = 0;
   for (let i = 0; i < 200 && t <= maxDist; i++) {
-    if (world.solid(x, y, z)) return { x, y, z, face, dist: t };
+    if (world.pick ? world.pick(x, y, z) : world.solid(x, y, z)) return { x, y, z, face, dist: t };
     if (tx < ty && tx < tz) { x += sx; t = tx; tx += dx; face = [-sx, 0, 0]; }
     else if (ty < tz) { y += sy; t = ty; ty += dy; face = [0, -sy, 0]; }
     else { z += sz; t = tz; tz += dz; face = [0, 0, -sz]; }
