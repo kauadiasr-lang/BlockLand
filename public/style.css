@@ -31,7 +31,10 @@ kbd { display: inline-block; min-width: 24px; padding: 1px 6px; margin: 0 2px; t
 .topbar { position: relative; display: flex; justify-content: space-between; align-items: flex-start; padding: 14px 26px 0; z-index: 2; }
 .logo { display: flex; flex-direction: column; line-height: .82; transform: rotate(-3deg); filter: drop-shadow(0 6px 0 rgba(0,0,0,.35)); }
 .logo .l1 { font-size: 58px; color: #fff; letter-spacing: 3px; }
-.logo .l2 { font-size: 66px; background: linear-gradient(#ffe46b, #ff9b21); -webkit-background-clip: text; background-clip: text; color: transparent; letter-spacing: 6px; margin-left: 26px; -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill; text-shadow: none; }
+.logo { isolation: isolate; }
+.logo .l2 { position: relative; font-size: 66px; background: linear-gradient(#ffe46b, #ff9b21); -webkit-background-clip: text; background-clip: text; color: transparent; letter-spacing: 6px; margin-left: 26px; text-shadow: none; }
+/* contorno por camada de trás (funciona em qualquer navegador: o stroke nunca cobre o preenchimento laranja) */
+.logo .l2::before { content: attr(data-text); position: absolute; left: 0; top: 0; z-index: -1; color: var(--ink); -webkit-text-stroke: .2em var(--ink); letter-spacing: inherit; background: none; -webkit-background-clip: border-box; text-shadow: 0 .08em 0 var(--ink); }
 .who { display: flex; align-items: center; gap: 10px; padding: 6px 14px 6px 8px; }
 .who .whoimg { height: 54px; width: auto; image-rendering: auto; margin-top: -10px; } .who b { display: block; font-weight: 400; font-size: 20px; }
 .shell { position: relative; display: flex; gap: 20px; padding: 12px 26px 26px; flex: 1; min-height: 0; z-index: 2; }
@@ -211,3 +214,25 @@ body.touch #menu { overflow-y: auto; -webkit-overflow-scrolling: touch; touch-ac
 .rbbar { height: 6px; margin-top: 4px; background: #2a2f55; border-radius: 99px; overflow: hidden; } .rbbar u { display: block; height: 100%; background: #9650d2; }
 #rotate { display: none; }
 @media (orientation: portrait) { body.touch.playing #rotate { display: flex; position: fixed; inset: 0; z-index: 50; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: rgba(11,13,26,.94); color: #fff; font-size: 30px; text-align: center; pointer-events: none; } body.touch.playing #rotate span { font-size: 18px; color: var(--muted); } }
+
+/* ---------- Menu em telas pequenas (celular deitado ou em pé): layout fixo, sem rolagem da página inteira ---------- */
+@media (max-height: 560px), (max-width: 800px) {
+  #menu { height: 100vh; height: 100dvh; inset: auto 0 auto 0; top: 0; overflow: hidden; }
+  .topbar { padding: 8px 14px 0; align-items: center; }
+  .logo .l1 { font-size: 30px; letter-spacing: 2px; } .logo .l2 { font-size: 34px; letter-spacing: 4px; margin-left: 16px; }
+  .who { padding: 4px 10px 4px 6px; gap: 6px; } .who .whoimg { height: 34px; margin-top: -6px; } .who b { font-size: 15px; }
+  .who .plate { padding: 0 8px; } .who .plate b { font-size: 15px; } .who .plate img { height: 16px; }
+  .shell { padding: 8px 12px 10px; gap: 10px; overflow: hidden; }
+  .side { width: 54px; gap: 8px; margin-top: 0; overflow-y: auto; overflow-x: hidden; padding: 2px 0 8px; scrollbar-width: none; }
+  .side::-webkit-scrollbar { display: none; }
+  .nav { padding: 7px; border-width: 3px; justify-content: center; } .nav span { display: none; } .nav img { height: 22px; }
+  .nav:hover, .nav.on { transform: none; }
+  .content { padding: 10px 12px; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+  .row-title { font-size: 20px; margin: 2px 0 8px; }
+  .hero { gap: 10px; } .hero-card { flex-basis: 100%; padding: 8px 12px 10px; gap: 10px; } .hero-card > img { height: 96px; }
+  .hero-form input { font-size: 18px; padding: 6px 10px; } .hero-form p { margin-top: 6px; font-size: 12px; }
+  .hero-news { flex-basis: 100%; transform: none; padding: 8px 12px; } .hero-news h3 { font-size: 18px; } .hero-news ul { font-size: 14px; }
+  .cards { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; } .card .art { height: 90px; }
+}
+@media (max-height: 400px) { .logo .l1 { font-size: 24px; } .logo .l2 { font-size: 28px; } .who .whoimg { height: 28px; } .hero-card > img { height: 70px; } }
+@media (max-width: 560px) { .hero-card { flex-direction: column; align-items: stretch; } .hero-card > img { align-self: center; height: 84px; } .hero-form { min-width: 0; } .hero-form input, .hero-form .btn { max-width: 100%; box-sizing: border-box; } }
