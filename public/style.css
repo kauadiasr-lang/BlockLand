@@ -270,9 +270,12 @@ body.touch #menu { overflow-y: auto; -webkit-overflow-scrolling: touch; touch-ac
 .admrow { display: flex; flex-wrap: wrap; gap: 10px; }
 #adminChip { position: absolute; left: 12px; bottom: 12px; padding: 4px 10px; border-radius: 8px; background: rgba(20,24,52,.85); border: 2px solid #ffd23f; color: #ffe27a; font-size: 12px; letter-spacing: .04em; pointer-events: none; }
 body.editing #adminChip { display: none; }
-#adminPal { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); width: min(780px, 96vw); padding: 8px 10px; pointer-events: auto; z-index: 20; }
-#adminPal .admtop { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 13px; color: #dfe4ff; }
+#adminPal { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(720px, 94vw); max-height: 80vh; padding: 12px 14px; pointer-events: auto; z-index: 20; overflow: auto; }
+#adminPal .admtop { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 14px; color: #dfe4ff; }
 #adminPal .admbrush { display: flex; align-items: center; gap: 4px; } #adminPal .chip.on, .admblk.on { outline: 3px solid #ffd23f; }
-.admgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 4px; max-height: 24vh; overflow-y: auto; }
-.admblk { padding: 1px; border: 2px solid var(--ink); border-radius: 6px; background: #1b2142; cursor: pointer; line-height: 0; } .admblk canvas { width: 100%; image-rendering: pixelated; }
-body.editing #hotbar, body.editing #help { display: none; }
+.admgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; }
+.admblk { padding: 2px; border: 2px solid var(--ink); border-radius: 8px; background: #1b2142; cursor: pointer; line-height: 0; } .admblk:hover { background: #2a3366; } .admblk canvas { width: 100%; image-rendering: pixelated; }
+#adminHud { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 6px 12px 6px 8px; border-radius: 10px; background: rgba(20,24,52,.85); border: 2px solid var(--ink); color: #dfe4ff; font-size: 13px; pointer-events: none; }
+#adminHud canvas { width: 38px; height: 38px; image-rendering: pixelated; border: 2px solid var(--ink); border-radius: 6px; } #adminHud b { display: block; color: #ffe27a; } #adminHud small { color: var(--muted); }
+body.palette #cross { display: none; } body.palette, body.palette canvas { cursor: default; }
+body.editing #hotbar, body.editing #help, body.editing #adminChip { display: none; }

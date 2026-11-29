@@ -5,7 +5,7 @@ import { Schema, MapSchema, defineTypes } from '@colyseus/schema';
 import { B, isBed } from '../shared/blocks.js';
 import { LEVELS, TEAMS, getBoxes } from '../shared/world.js';
 import { FACTORY, factoryCost, REBIRTH, rebirthCost, BIOMES, PETS, RARITIES, SIZES, MUTATIONS, EVENTS, rollEgg, petIncome, petValue, stealTime } from '../shared/pets.js';
-import { advance, newBody, CFG } from '../shared/physics.js';
+import { advance, advanceFly, newBody, CFG } from '../shared/physics.js';
 import { MapEdits, validBlock } from './mapedits.js';
 import * as Admin from './admin.js';
 import { sanitizeLook, PRESETS } from '../shared/looks.js';
@@ -198,9 +198,8 @@ export class BaseRoom extends Room {
       if (p.stun > 0) { p.stun = Math.max(0, p.stun - dt); inp = { mx: 0, mz: 0, jump: false, down: false, jc: inp.jc, ry: inp.ry, ay: inp.ay, ap: inp.ap }; }
       p.ry = inp.ry; p.pitch = inp.ap;
       if (this.flying.has(id)) p.spectator = true; // administrador em modo editor continua voando mesmo se a partida mexer no estado
-      if (p.spectator) { // voa
-        const sp = 12;
-        b.x += inp.mx * sp * dt; b.z += inp.mz * sp * dt; b.y += ((inp.jump ? 1 : 0) - (inp.down ? 1 : 0)) * sp * dt;
+      if (p.spectator) { // voa (sem colisão), com o mesmo passo fixo e a mesma suavização que o cliente usa para prever
+        advanceFly(b, inp, dt);
         p.x = b.x; p.y = b.y; p.z = b.z;
         return;
       }

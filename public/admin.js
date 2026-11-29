@@ -6,8 +6,8 @@
 import { BLOCKS } from '/shared/blocks.js';
 import { TEX_NAMES, TILE, GRID } from './textures.js';
 
-export function initAdmin({ G, $, toast, aim, raycast, atlas }) {
-  const A = { token: '', ok: false, editor: false, sel: 3, r: 0, last: 0 };
+export function initAdmin({ G, $, toast, aim, raycast, atlas, lock }) {
+  const A = { token: '', ok: false, editor: false, palette: false, sel: 3, r: 0, last: 0 };
   try { A.token = sessionStorage.getItem('adm') || ''; } catch { /* sem armazenamento */ }
   G.admin = A; G.editor = false;
   const setToken = (t) => { A.token = t || ''; try { if (t) sessionStorage.setItem('adm', t); else sessionStorage.removeItem('adm'); } catch { /* ok */ } };
@@ -89,6 +89,8 @@ export function initAdmin({ G, $, toast, aim, raycast, atlas }) {
   }
 
   // ---------------- editor dentro do jogo ----------------
+  // F2 liga/desliga o editor (voo + clique para editar). E abre/fecha o inventário de blocos: com ele aberto a mira some e
+  // o mouse volta a aparecer para você escolher; ao escolher um bloco (ou Esc, ou clicar fora) ele fecha e a mira volta.
   const ids = Object.keys(BLOCKS).map(Number);
   const swatchCache = new Map();
   function swatch(id) {
@@ -99,25 +101,45 @@ export function initAdmin({ G, $, toast, aim, raycast, atlas }) {
     else { g.fillStyle = BLOCKS[id].water ? '#2b7fd2' : '#888'; g.fillRect(0, 0, 40, 40); }
     swatchCache.set(id, c); return c;
   }
+  const copyCanvas = (src) => { const d = document.createElement('canvas'); d.width = d.height = 40; d.getContext('2d').drawImage(src, 0, 0); return d; };
   function buildPalette() {
     const pal = $('adminPal'); if (pal.dataset.built) return; pal.dataset.built = '1';
     const grid = el('div', { className: 'admgrid' });
-    ids.forEach((id) => { const b = el('button', { className: 'admblk', title: BLOCKS[id].name }); b.dataset.id = id; const d = document.createElement('canvas'); d.width = d.height = 40; d.getContext('2d').drawImage(swatch(id), 0, 0); b.append(d); b.onclick = () => select(id); grid.append(b); });
+    ids.forEach((id) => { const b = el('button', { className: 'admblk', title: BLOCKS[id].name }); b.dataset.id = id; b.append(copyCanvas(swatch(id))); b.onclick = () => { select(id); closePalette(); }; grid.append(b); });
     const brush = el('div', { className: 'admbrush' }, 'Pincel ', ...[0, 1, 2, 3].map((r) => { const b = el('button', { className: 'chip', textContent: String(2 * r + 1) }); b.dataset.r = r; b.onclick = () => setBrush(r); return b; }));
-    pal.replaceChildren(el('div', { className: 'admtop' }, el('b', { textContent: 'EDITOR DE MAPAS' }), el('span', { id: 'admSel', textContent: '' }), brush,
+    pal.replaceChildren(el('div', { className: 'admtop' }, el('b', { textContent: 'BLOCOS' }), el('span', { id: 'admSel', textContent: '' }), brush,
       el('button', { className: 'chip', textContent: 'Desfazer edições deste modo', onclick: () => { if (confirm('Desfazer TODAS as edições do administrador neste modo, para todos os jogadores?')) G.room?.send('adminReset', {}); } }),
-      el('button', { className: 'chip', textContent: 'Sair do editor (F2)', onclick: () => toggleEditor(false) })), grid);
+      el('button', { className: 'chip', textContent: 'Fechar (E)', onclick: () => closePalette() })), grid);
     select(A.sel); setBrush(A.r);
   }
-  function select(id) { A.sel = id; document.querySelectorAll('.admblk').forEach((b) => b.classList.toggle('on', +b.dataset.id === id)); const s = $('admSel'); if (s) s.textContent = `Bloco: ${BLOCKS[id]?.name || id}`; }
-  function setBrush(r) { A.r = r; document.querySelectorAll('.admbrush .chip').forEach((b) => b.classList.toggle('on', +b.dataset.r === r)); }
+  function refreshHud() {
+    const h = $('adminHud'); if (!h) return;
+    h.replaceChildren(copyCanvas(swatch(A.sel)), el('div', {}, el('b', { textContent: BLOCKS[A.sel]?.name || '' }), el('span', { textContent: `pincel ${2 * A.r + 1}` })), el('small', { textContent: 'E blocos · [ ] pincel · roda troca · F2 sair' }));
+  }
+  function select(id) {
+    A.sel = id; document.querySelectorAll('.admblk').forEach((b) => b.classList.toggle('on', +b.dataset.id === id));
+    const s = $('admSel'); if (s) s.textContent = `Bloco: ${BLOCKS[id]?.name || id}`; refreshHud();
+  }
+  function setBrush(r) { A.r = r; document.querySelectorAll('.admbrush .chip').forEach((b) => b.classList.toggle('on', +b.dataset.r === r)); refreshHud(); }
+  function openPalette() {
+    if (!A.editor || A.palette) return;
+    buildPalette(); A.palette = true; G.paletteOpen = true; G.shopOpen = true; G.keys = {}; G.mouse = { 0: false, 2: false };
+    $('adminPal').classList.remove('hidden'); $('adminHud')?.classList.add('hidden'); document.body.classList.add('palette');
+    document.exitPointerLock?.();
+  }
+  function closePalette() {
+    if (!A.palette) return;
+    A.palette = false; G.paletteOpen = false; G.shopOpen = false;
+    $('adminPal').classList.add('hidden'); if (A.editor) $('adminHud')?.classList.remove('hidden'); document.body.classList.remove('palette');
+    if (G.inGame) lock?.();
+  }
   function toggleEditor(on) {
     if (!A.ok || !G.room) return;
-    A.editor = on === undefined ? !A.editor : !!on; G.editor = A.editor;
-    G.room.send('adminFly', { on: A.editor });
-    if (A.editor) { buildPalette(); toast('Editor ligado: WASD voa, Espaço sobe, Shift desce', 3500); }
-    $('adminPal').classList.toggle('hidden', !A.editor);
-    document.body.classList.toggle('editing', A.editor);
+    const next = on === undefined ? !A.editor : !!on; if (next === A.editor) return;
+    if (!next) closePalette();
+    A.editor = next; G.editor = next; G.room.send('adminFly', { on: next });
+    if (next) { buildPalette(); refreshHud(); toast('Editor ligado: WASD voa, Espaço sobe, Shift desce, E abre os blocos', 4000); }
+    $('adminHud')?.classList.toggle('hidden', !next); document.body.classList.toggle('editing', next);
   }
   // clique no modo editor (chamado por act() do jogo)
   function act(button) {
@@ -126,26 +148,30 @@ export function initAdmin({ G, $, toast, aim, raycast, atlas }) {
     if (button === 0) G.room.send('adminEdit', { x: hit.x, y: hit.y, z: hit.z, id: 0, r: A.r });
     else if (button === 2) G.room.send('adminEdit', { x: hit.x + hit.face[0], y: hit.y + hit.face[1], z: hit.z + hit.face[2], id: A.sel, r: A.r });
   }
+  const off = () => { A.ok = false; A.editor = false; G.editor = false; A.palette = false; G.paletteOpen = false; $('adminPal')?.classList.add('hidden'); $('adminHud')?.classList.add('hidden'); $('adminChip')?.classList.add('hidden'); document.body.classList.remove('editing', 'palette'); };
   function onJoin(room) {
-    A.ok = false; A.editor = false; G.editor = false; $('adminPal')?.classList.add('hidden'); document.body.classList.remove('editing'); $('adminChip')?.classList.add('hidden');
+    off();
     room.onMessage('adminOk', () => { A.ok = true; $('adminChip')?.classList.remove('hidden'); toast('Administrador: F2 liga o editor de mapas', 4000); });
-    room.onMessage('adminOff', () => { A.ok = false; A.editor = false; G.editor = false; $('adminPal')?.classList.add('hidden'); $('adminChip')?.classList.add('hidden'); document.body.classList.remove('editing'); });
+    room.onMessage('adminOff', off);
     room.onMessage('adminDone', (m) => toast(m.text, 3500));
     if (A.token) room.send('adminAuth', { token: A.token });
   }
   addEventListener('keydown', (e) => {
     if (!G.inGame || G.chatOpen) return;
     if (e.code === 'F2') { e.preventDefault(); toggleEditor(); }
+    else if (A.editor && e.code === 'KeyE' && !e.repeat) { e.preventDefault(); if (A.palette) closePalette(); else openPalette(); }
     else if (A.editor && e.code === 'BracketLeft') setBrush(Math.max(0, A.r - 1));
     else if (A.editor && e.code === 'BracketRight') setBrush(Math.min(3, A.r + 1));
   });
+  // clicar fora do inventário fecha (como num inventário de verdade)
+  addEventListener('mousedown', (e) => { if (A.palette && !e.target.closest?.('#adminPal')) closePalette(); }, true);
   addEventListener('mousedown', (e) => {
-    if (!A.editor || !G.inGame || e.button !== 1) return; e.preventDefault();
+    if (!A.editor || A.palette || !G.inGame || e.button !== 1) return; e.preventDefault();
     const { dir, eye } = aim(), hit = raycast(G.world, eye, dir, 40);
     if (hit) { const id = G.world.get(hit.x, hit.y, hit.z); if (BLOCKS[id]) select(id); }
   });
-  // roda do mouse troca o bloco escolhido (só no editor)
-  addEventListener('wheel', (e) => { if (!A.editor || !G.inGame) return; const i = ids.indexOf(A.sel); select(ids[(i + (e.deltaY > 0 ? 1 : ids.length - 1)) % ids.length]); }, { passive: true });
+  // roda do mouse troca o bloco escolhido (só no editor, com o inventário fechado)
+  addEventListener('wheel', (e) => { if (!A.editor || A.palette || !G.inGame) return; const i = ids.indexOf(A.sel); select(ids[(i + (e.deltaY > 0 ? 1 : ids.length - 1)) % ids.length]); }, { passive: true });
 
-  return { refreshPage, onJoin, act, toggleEditor };
+  return { refreshPage, onJoin, act, toggleEditor, closePalette };
 }

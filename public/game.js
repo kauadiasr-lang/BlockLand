@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { LEVELS, TEAMS, getBoxes } from '/shared/world.js';
 import { B } from '/shared/blocks.js';
-import { advance, newBody, raycast, rayBox, MOVE } from '/shared/physics.js';
+import { advance, advanceFly, newBody, raycast, rayBox, MOVE, overlapsWorld } from '/shared/physics.js';
+import { makeHistory, clearHistory, record, decide, applyCorrection } from '/shared/reconcile.js';
 import { makeAtlas, animateWater } from './textures.js';
 import { initAdmin } from './admin.js';
 import { ChunkManager } from './mesher.js';
@@ -121,7 +122,7 @@ const dl = new THREE.DirectionalLight('#ffffff', 1.0); dl.position.set(0.6, 1, 0
 // ---------------- Estado ----------------
 const G = {
   client: null, room: null, levelId: null, world: null, cm: null, meta: null,
-  body: null, jc: 0, jcSeen: 0, face: 0, camY: null, yaw: 0, pitch: 0, keys: {}, mouse: { 0: false, 2: false }, lastAct: { 0: 0, 2: 0 },
+  body: null, recon: { nudge: 0, snap: 0 }, hist: makeHistory(), wasFlying: false, jc: 0, jcSeen: 0, face: 0, camY: null, yaw: 0, pitch: 0, keys: {}, mouse: { 0: false, 2: false }, lastAct: { 0: 0, 2: 0 },
   fp: true, inGame: false, chatOpen: false, shopOpen: false, switching: false, name: 'Jogador',
   others: new Map(), decor: new THREE.Group(), tOff: null, lastSend: 0, swingT: 0,
   orbMeshes: new Map(), myAvatar: null, avStates: new Map(), moving: [], target: null, slot: 1, particles: [], tnts: [], shake: 0,
@@ -129,7 +130,7 @@ const G = {
 scene.add(G.decor);
 G.paintSky = paintSky; G.skyDefault = SKY_DEFAULT; G.sun = sun;
 const SP = createStealPet({ G, scene, $, toast, banner, camera });
-const Admin = initAdmin({ G, $, toast, aim: () => aim(), raycast, atlas });
+const Admin = initAdmin({ G, $, toast, aim: () => aim(), raycast, atlas, lock: () => canvas.requestPointerLock?.() });
 G.mapEdits = new Map(); // edições do administrador recebidas do servidor ("x,y,z" -> id); reaplicadas sempre que o mapa é refeito
 
 function setupWorld(levelId) {
@@ -242,7 +243,7 @@ async function connect(roomName) {
     G.room = room; G.retry = 0;
     G.mapEdits = new Map(); setupWorld(roomName);
     Admin.onJoin(room);
-    const sp = G.meta.spawn; G.body = newBody(sp); G.face = 0; G.camY = null; G.jcSeen = G.jc; G.yaw = 0; G.pitch = 0;
+    const sp = G.meta.spawn; G.body = newBody(sp); clearHistory(G.hist); G.face = 0; G.camY = null; G.jcSeen = G.jc; G.yaw = 0; G.pitch = 0;
     if (G.meta.block) { const bl = G.meta.block; G.yaw = Math.atan2(-(bl.x + 0.5 - sp.x), -(bl.z + 0.5 - sp.z)); G.pitch = -0.75; }
     if (roomName === 'stealpet') SP.attach(room); else { $('coinsHud').innerHTML = coinsHtml(); renderCoins(); }
     $('modeName').textContent = LEVELS[roomName].name;
@@ -387,7 +388,7 @@ function renderShop() {
   }
 }
 function openShop() { G.shopOpen = true; renderShop(); $('shop').classList.remove('hidden'); document.exitPointerLock?.(); G.keys = {}; }
-function closeShop() { if (!G.shopOpen) return; if (G.levelId === 'stealpet') { SP.closePanel(); return; } G.shopOpen = false; $('shop').classList.add('hidden'); if (G.inGame) canvas.requestPointerLock?.(); }
+function closeShop() { if (G.paletteOpen) { Admin.closePalette(); return; } if (!G.shopOpen) return; if (G.levelId === 'stealpet') { SP.closePanel(); return; } G.shopOpen = false; $('shop').classList.add('hidden'); if (G.inGame) canvas.requestPointerLock?.(); }
 
 let hudCache = {};
 const setHtml = (el, key, html) => { if (hudCache[key] !== html) { hudCache[key] = html; el.innerHTML = html; } };
@@ -564,6 +565,7 @@ addEventListener('keydown', (e) => {
     return;
   }
   if (!G.inGame) return;
+  if (G.editor && /^(KeyE|KeyQ|KeyL|KeyP|KeyR|Digit\d)$/.test(e.code)) return; // no editor essas teclas não fazem as ações do modo (E abre os blocos)
   if (e.key === 'Enter') { e.preventDefault(); openChat(); return; }
   if (e.key === 'Tab') { e.preventDefault(); $('board').classList.remove('hidden'); renderBoard(); }
   if (e.code === 'KeyV') G.fp = !G.fp;
@@ -654,13 +656,13 @@ function updateDebug(dt, b) {
   if (!dbgEl) { dbgEl = document.createElement('pre'); dbgEl.id = 'dbgMove'; dbgEl.style.cssText = 'position:fixed;left:8px;top:84px;z-index:60;margin:0;padding:6px 8px;background:rgba(0,0,0,.62);color:#9fffa0;font:11px/1.35 monospace;pointer-events:none;white-space:pre;border-radius:6px'; document.body.append(dbgEl); }
   fpsAvg += (1 / Math.max(dt, 1e-3) - fpsAvg) * 0.05;
   const sp = Math.hypot(b.hx, b.hz), names = ['parado', 'andando', 'subindo', 'caindo', 'pousando'];
-  dbgEl.textContent = `fps ${fpsAvg.toFixed(0)}  passo ${(MOVE.step * 1000).toFixed(1)}ms\nestado ${names[b.state]}  chão ${b.onGround ? 'sim' : 'não'}  ar ${b.air.toFixed(2)}s\nvel ${sp.toFixed(2)} / ${(MOVE.maxSpeed * (b.spd || 1)).toFixed(2)}  vy ${b.vy.toFixed(2)}\nvetor ${b.hx.toFixed(2)}, ${b.hz.toFixed(2)}\nbuffer ${b.jbuf.toFixed(2)}  coyote ${Math.max(0, MOVE.coyote - b.air).toFixed(2)}  pousou ${b.landT.toFixed(2)}\npos ${b.x.toFixed(2)} ${b.y.toFixed(2)} ${b.z.toFixed(2)}\nacel ${MOVE.accelGround}/${MOVE.decelGround} ar ${MOVE.accelAir}/${MOVE.decelAir}  pulo ${MOVE.jumpSpeed} g ${MOVE.gravityUp}/${MOVE.gravityDown}`;
+  dbgEl.textContent = `fps ${fpsAvg.toFixed(0)}  passo ${(MOVE.step * 1000).toFixed(1)}ms\nestado ${names[b.state]}  chão ${b.onGround ? 'sim' : 'não'}  ar ${b.air.toFixed(2)}s\nvel ${sp.toFixed(2)} / ${(MOVE.maxSpeed * (b.spd || 1)).toFixed(2)}  vy ${b.vy.toFixed(2)}\nvetor ${b.hx.toFixed(2)}, ${b.hz.toFixed(2)}\nbuffer ${b.jbuf.toFixed(2)}  coyote ${Math.max(0, MOVE.coyote - b.air).toFixed(2)}  pousou ${b.landT.toFixed(2)}\npos ${b.x.toFixed(2)} ${b.y.toFixed(2)} ${b.z.toFixed(2)}\ncorreções ${G.recon.nudge} puxões, ${G.recon.snap} teleportes\nacel ${MOVE.accelGround}/${MOVE.decelGround} ar ${MOVE.accelAir}/${MOVE.decelAir}  pulo ${MOVE.jumpSpeed} g ${MOVE.gravityUp}/${MOVE.gravityDown}`;
 }
 let last = performance.now(), clock = 0;
 const _v = new THREE.Vector3();
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.1, (now - last) / 1000); last = now; clock += dt;
+  const rawDt = (now - last) / 1000, dt = Math.min(0.1, rawDt), dtPhys = Math.min(0.25, rawDt); last = now; clock += dt; // a física aceita quadros mais longos (celular fraco) para não ficar atrasada em relação ao servidor
   clouds.forEach((c) => { c.position.x += dt * 1.5; if (c.position.x > 190) c.position.x = -190; });
   seaTex.offset.set(clock * 0.012, clock * 0.007); animateWater(clock); G.shaders?.forEach((m) => (m.uniforms.t.value = clock)); G.portalsFx?.update(dt, clock, !!G.room);
   const room = G.room;
@@ -669,20 +671,27 @@ function frame(now) {
     const me = room.state.players.get(room.sessionId);
     const t = serverTime(), boxes = getBoxes(G.meta, t);
     const inp = G.inGame && !G.chatOpen && !G.shopOpen && !(room.state.players.get(room.sessionId)?.stun > 0) ? readInput() : { mx: 0, mz: 0, jump: false, down: false };
-    const frozen = me && (me.spectator || !me.alive);
+    const flying = !!(me && me.spectator), frozen = !!(me && !me.alive && !me.spectator); // voando (espectador/editor) é previsto aqui; morto esperando renascer só segue o servidor
 
     G.body.spd = me && me.boost > 0 ? 1.6 : 1;
     const bd = G.body, press = G.jc !== G.jcSeen; G.jcSeen = G.jc;
-    if (!frozen) advance(bd, press && G.inGame ? { ...inp, press: true } : inp, dt, G.world, boxes); else { bd.acc = 0; bd.px = bd.x; bd.py = bd.y; bd.pz = bd.z; }
+    if (G.wasFlying && !flying) { bd.hx = bd.hz = bd.vy = 0; } G.wasFlying = flying; // ao parar de voar, começa do repouso
+    if (frozen) { bd.acc = 0; bd.px = bd.x; bd.py = bd.y; bd.pz = bd.z; }
+    else if (flying) advanceFly(bd, inp, dtPhys);
+    else advance(bd, press && G.inGame ? { ...inp, press: true } : inp, dtPhys, G.world, boxes);
     if (now - G.lastSend > 50) { G.lastSend = now; room.send('input', { ...inp, jc: G.jc, ry: G.face, ay: G.yaw, ap: G.pitch }); }
 
     if (me) {
-      // Reconciliação suave: o servidor sempre está um pouco atrasado, então só corrige quando a diferença é grande.
-      const dx = me.x - bd.x, dy = me.y - bd.y, dz = me.z - bd.z, dh = Math.hypot(dx, dz), ady = Math.abs(dy);
-      const nudge = (kx, ky, kz) => { bd.x += dx * kx; bd.y += dy * ky; bd.z += dz * kz; bd.px += dx * kx; bd.py += dy * ky; bd.pz += dz * kz; };
-      if (frozen || dh > 2.5 || ady > 3) { bd.x = bd.px = me.x; bd.y = bd.py = me.y; bd.z = bd.pz = me.z; bd.vy = 0; bd.kx = 0; bd.kz = 0; bd.hx = 0; bd.hz = 0; }
-      else if (!inp.mx && !inp.mz && !inp.jump && bd.onGround) { if (dh > 0.03 || ady > 0.03) nudge(0.15, 0.15, 0.15); }
-      else { if (dh > 1.2) nudge(0.04, 0, 0.04); if (bd.onGround && ady > 0.6) nudge(0, 0.1, 0); }
+      // Reconciliação tolerante a atraso (shared/reconcile.js): o servidor informa onde você ESTAVA; só corrige se essa posição
+      // sair do caminho que o seu cliente já percorreu. Antes, comparar com a posição de agora puxava o personagem (paradinha no ar).
+      const nowS = now / 1000, nudge = (d) => { const [mx, my, mz] = applyCorrection(bd, d, flying ? () => false : (q) => overlapsWorld(G.world, q)); bd.px += mx; bd.py += my; bd.pz += mz; };
+      if (frozen) { bd.x = bd.px = me.x; bd.y = bd.py = me.y; bd.z = bd.pz = me.z; bd.vy = 0; bd.kx = 0; bd.kz = 0; bd.hx = 0; bd.hz = 0; clearHistory(G.hist); }
+      else {
+        record(G.hist, nowS, bd.x, bd.y, bd.z);
+        const d = decide(G.hist, me, !inp.mx && !inp.mz && !inp.jump && !flying && bd.onGround);
+        if (d?.snap) { G.recon.snap++; bd.x = bd.px = me.x; bd.y = bd.py = me.y; bd.z = bd.pz = me.z; bd.vy = 0; bd.kx = 0; bd.kz = 0; bd.hx = 0; bd.hz = 0; clearHistory(G.hist); record(G.hist, nowS, me.x, me.y, me.z); }
+        else if (d) { G.recon.nudge++; nudge(d); }
+      }
     }
     if (G.inGame) { if (G.mouse[0]) act(0); if (G.mouse[2]) act(2); }
 

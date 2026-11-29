@@ -1,5 +1,5 @@
 // Consultas ao mundo de blocos (raycast e acerto em caixas). O movimento do personagem agora vive em movement.js.
-export { MOVE, CFG, STATE, newBody, stepPlayer, advance } from './movement.js';
+export { MOVE, CFG, STATE, FLY, newBody, stepPlayer, advance, stepFly, advanceFly, overlapsWorld } from './movement.js';
 
 // Raycast de voxels (DDA). Retorna {x,y,z, face:[nx,ny,nz], dist} do primeiro bloco sólido.
 export function raycast(world, o, d, maxDist) {

@@ -30,6 +30,7 @@ export const MOVE = {
 export const CFG = MOVE; // nome antigo, ainda usado pelas colisões entre jogadores e blocos
 const EPS = 0.001;
 
+export function overlapsWorld(world, p) { return voxelOverlap(world, p); } // usado para não empurrar o personagem para dentro de blocos
 function voxelOverlap(world, p) {
   const x0 = Math.floor(p.x - MOVE.halfW), x1 = Math.floor(p.x + MOVE.halfW - EPS);
   const z0 = Math.floor(p.z - MOVE.halfW), z1 = Math.floor(p.z + MOVE.halfW - EPS);
@@ -139,11 +140,30 @@ export function advance(p, input, dt, world, boxes = []) {
   p.acc += dt;
   if (input.press) p.jbuf = MOVE.jumpBuffer; // o toque não se perde nem se não houver passo neste frame
   let first = true, n = 0;
-  while (p.acc >= MOVE.step - 1e-9 && n < 12) {
+  while (p.acc >= MOVE.step - 1e-9 && n < 16) {
     p.px = p.x; p.py = p.y; p.pz = p.z;
     stepPlayer(p, first ? input : (input.press ? { ...input, press: false } : input), MOVE.step, world, boxes);
     p.acc -= MOVE.step; first = false; n++;
   }
-  if (n === 12) p.acc = 0;
+  if (n === 16) p.acc = 0;
+  return n;
+}
+
+// ---------- voo (administrador no editor e jogadores espectadores) ----------
+// Sem colisão. A velocidade segue a direção desejada com suavização, então voar é fluido (e não "serrilhado").
+export const FLY = { speed: 14, rate: 11 };
+export function stepFly(p, input, dt) {
+  let mx = input.mx || 0, mz = input.mz || 0; const len = Math.hypot(mx, mz); if (len > 1) { mx /= len; mz /= len; }
+  const up = (input.jump ? 1 : 0) - (input.down ? 1 : 0), k = 1 - Math.exp(-FLY.rate * dt);
+  p.hx = (p.hx || 0) + (mx * FLY.speed - (p.hx || 0)) * k; p.hz = (p.hz || 0) + (mz * FLY.speed - (p.hz || 0)) * k; p.vy += (up * FLY.speed - p.vy) * k;
+  p.x += p.hx * dt; p.y += p.vy * dt; p.z += p.hz * dt;
+  p.onGround = false; p.air = 99; p.ground = null; p.kx = p.kz = 0; p.state = STATE.FALL;
+  return p;
+}
+// mesmo passo fixo do movimento normal (cliente e servidor andam juntos)
+export function advanceFly(p, input, dt) {
+  p.acc += dt; let n = 0;
+  while (p.acc >= MOVE.step - 1e-9 && n < 16) { p.px = p.x; p.py = p.y; p.pz = p.z; stepFly(p, input, MOVE.step); p.acc -= MOVE.step; n++; }
+  if (n === 16) p.acc = 0;
   return n;
 }

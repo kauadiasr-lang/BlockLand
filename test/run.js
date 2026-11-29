@@ -13,7 +13,8 @@ import { sanitizeLook, DEFAULT_LOOK, HAIR, HEAD_ITEMS } from '../shared/looks.js
 import { BIOMES, PETS, MUTATIONS, EVENTS, rollEgg, petIncome, stealTime } from '../shared/pets.js';
 import { buildObby, buildHub, buildBedwars, OBBY_PLATFORMS, getBoxes, TEAMS } from '../shared/world.js';
 import { B } from '../shared/blocks.js';
-import { stepPlayer, advance, newBody, raycast, MOVE, STATE } from '../shared/physics.js';
+import { stepPlayer, advance, newBody, raycast, MOVE, STATE, FLY, advanceFly, overlapsWorld } from '../shared/physics.js';
+import { makeHistory, record, decide, clearHistory, applyCorrection } from '../shared/reconcile.js';
 
 const require = createRequire(import.meta.url);
 const { Client } = require('colyseus.js');
@@ -68,6 +69,55 @@ process.env.SAVE_FILE = '/tmp/claude-0/stealpet-test-saves.json'; try { (await i
   assert.ok(sawLand && air.onGround, 'passa pelo estado "pousando" ao aterrissar');
   const hold = newBody({ x: 0, y: 10, z: 0 }); let jumps = 0, was = true; for (let i = 0; i < 240; i++) { stepPlayer(hold, { jump: true }, 1 / 60, flat); if (!hold.onGround && was) jumps++; was = hold.onGround; }
   assert.ok(jumps >= 3 && jumps <= 6, 'segurar pular repete o pulo ao pousar, sem pulo duplo no ar: ' + jumps);
+  // reconciliação tolerante a atraso: servidor idêntico, mas 120 ms atrasado, não pode mexer no cliente (era a "paradinha no ar")
+  {
+    const flat2 = { solid: (x, y) => y < 10, get: () => 0 }, D_IN = 0.06, D_OUT = 0.06, FR = 1 / 60;
+    const inputAt = (t) => ({ mx: t >= 0.5 && t < 1.6 ? 1 : 0, mz: 0, jump: false, press: false });
+    const pressAt = (t0, t1) => (0.5 > t0 - 1e-9 && 0.5 < t1 - 1e-9) || (1.2 > t0 - 1e-9 && 1.2 < t1 - 1e-9); // pula em 0,5 s e de novo em 1,2 s
+    const run = (mode) => {
+      const cl = newBody({ x: 0, y: 10, z: 0 }), sv = newBody({ x: 0, y: 10, z: 0 }), ideal = newBody({ x: 0, y: 10, z: 0 }), hist = makeHistory();
+      const svLog = []; let worst = 0, corrections = 0;
+      for (let f = 0; f < 4 * 60; f++) {
+        const t = f * FR;
+        advance(ideal, { ...inputAt(t), press: pressAt(t, t + FR) }, FR, flat2);
+        advance(cl, { ...inputAt(t), press: pressAt(t, t + FR) }, FR, flat2);
+        advance(sv, { ...inputAt(t - D_IN), press: pressAt(t - D_IN, t - D_IN + FR) }, FR, flat2); // o servidor recebe a entrada atrasada
+        svLog.push({ t, x: sv.x, y: sv.y, z: sv.z });
+        const rep = svLog.filter((e) => e.t <= t - D_OUT).pop() || svLog[0]; // e informa a posição de D_OUT atrás
+        const idle = !inputAt(t).mx && cl.onGround;
+        if (mode === 'novo') {
+          record(hist, t, cl.x, cl.y, cl.z); const d = decide(hist, rep, idle);
+          if (d && !d.snap) { applyCorrection(cl, d, (q) => overlapsWorld(flat2, q)); corrections++; }
+        } else { // regra antiga: compara com a posição de agora
+          const dx = rep.x - cl.x, dy = rep.y - cl.y, dz = rep.z - cl.z, dh = Math.hypot(dx, dz), ady = Math.abs(dy);
+          if (!inputAt(t).mx && cl.onGround) { if (dh > 0.03 || ady > 0.03) { cl.x += dx * 0.15; cl.y += dy * 0.15; cl.z += dz * 0.15; corrections++; } }
+          else { if (dh > 1.2) { cl.x += dx * 0.04; cl.z += dz * 0.04; corrections++; } if (cl.onGround && ady > 0.6) { cl.y += dy * 0.1; corrections++; } }
+        }
+        worst = Math.max(worst, Math.hypot(cl.x - ideal.x, cl.y - ideal.y, cl.z - ideal.z));
+      }
+      return { worst, corrections };
+    };
+    const velho = run('velho'), novo = run('novo');
+    assert.ok(velho.worst > 0.08, 'a regra antiga puxava o personagem (desvio ' + velho.worst.toFixed(2) + ')'); console.log(`  reconciliação com 120 ms de atraso: regra antiga desvia ${velho.worst.toFixed(2)} bloco (${velho.corrections} correções); regra nova ${novo.worst.toFixed(3)} (${novo.corrections} correções)`);
+    assert.ok(novo.worst < 0.02 && novo.corrections === 0, 'a regra nova não mexe no cliente quando servidor e cliente concordam: desvio ' + novo.worst.toFixed(3) + ', correções ' + novo.corrections);
+    // o mesmo para o voo (editor/espectador), com o servidor enviando a 30/s
+    { const fl = { x: 0, y: 30, z: 0 }; const inF = (t) => ({ mx: t >= 0.3 && t < 2.5 ? 1 : 0, mz: 0, jump: t >= 1 && t < 1.8, down: t >= 2 && t < 2.6 });
+      const cl = newBody(fl), sv = newBody(fl), hist = makeHistory(), svLog = []; let nudges = 0, snaps = 0;
+      for (let f = 0; f < 4 * 60; f++) { const t = f * FR; advanceFly(cl, inF(t), FR); advanceFly(sv, inF(t - D_IN), FR);
+        if (f % 2 === 0) svLog.push({ t, x: sv.x, y: sv.y, z: sv.z }); // 30 envios por segundo
+        const rep = svLog.filter((e) => e.t <= t - D_OUT).pop() || svLog[0]; record(hist, t, cl.x, cl.y, cl.z); const d = decide(hist, rep, false);
+        if (d?.snap) snaps++; else if (d) { applyCorrection(cl, d, () => false); nudges++; } }
+      assert.ok(nudges === 0 && snaps === 0, 'voo: servidor e cliente concordam, sem puxões nem teleportes (puxões ' + nudges + ', teleportes ' + snaps + ')'); }
+    // divergência de verdade (servidor empurrou o jogador 1,5 bloco) ainda é corrigida
+    const h2 = makeHistory(); for (let i = 0; i < 40; i++) record(h2, i / 60, i * 0.1, 10, 0);
+    const real = decide(h2, { x: 2, y: 10, z: 1.5 }, false); assert.ok(real && !real.snap && real.dz > 1, 'desvio real do caminho é corrigido');
+    assert.ok(decide(h2, { x: 2, y: 10, z: 9 }, false).snap, 'desvio enorme vira teleporte');
+  }
+  // voo: acelera e para com suavidade, sem colisão, igual no servidor e no cliente
+  { const fl = newBody({ x: 0, y: 30, z: 0 }); for (let i = 0; i < 12; i++) advanceFly(fl, { mx: 1 }, 1 / 60); const v1 = fl.hx; assert.ok(v1 > 0 && v1 < FLY.speed, 'voo acelera em vez de saltar para a velocidade máxima: ' + v1.toFixed(1));
+    for (let i = 0; i < 60; i++) advanceFly(fl, { mx: 1, jump: true }, 1 / 60); assert.ok(Math.abs(fl.hx - FLY.speed) < 0.2 && fl.vy > FLY.speed * 0.9, 'voo chega à velocidade máxima na horizontal e na vertical');
+    for (let i = 0; i < 90; i++) advanceFly(fl, {}, 1 / 60); assert.ok(Math.abs(fl.hx) < 0.05 && Math.abs(fl.vy) < 0.05, 'voo para sem deslizar para sempre');
+    const w = { solid: () => true, get: () => 1 }; const fl2 = newBody({ x: 0, y: 30, z: 0 }); for (let i = 0; i < 30; i++) advanceFly(fl2, { mx: 1 }, 1 / 60, w); assert.ok(fl2.x > 3, 'voo atravessa blocos (editor)'); }
   console.log('ok física + raycast');
 }
 
