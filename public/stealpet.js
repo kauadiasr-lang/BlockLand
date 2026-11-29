@@ -142,8 +142,8 @@ export function createStealPet(ctx) {
     room.onMessage('crateReward', (m) => { banner('Você abriu a caixa!', 2400); toast(`Prêmio: ${m.text}`, 5000); sfx.win?.(); });
     room.onMessage('quest', (m) => { banner('Missão cumprida!', 2200); toast(`${m.name} · +${fmt(m.reward)} moedas`, 4500); sfx.coin(); });
     room.onMessage('offline', (m) => { const mins = Math.max(1, Math.round(m.secs / 60)); banner(`Bem-vindo de volta!`, 3000); toast(`Seus pets renderam ${fmt(m.gain)} moedas em ${mins} min fora`, 6000); sfx.coin(); });
-    room.onMessage('returned', (m) => toast(`${m.name} voltou para a sua base`, 2500));
-    room.onMessage('lost', (m) => toast(`Você perdeu ${m.name}...`, 2500));
+    room.onMessage('returned', (m) => { toast(`${m.name} voltou para a sua base`, 2500); sfx.heal(); });
+    room.onMessage('lost', (m) => { toast(`Você perdeu ${m.name}...`, 2500); sfx.lose(); });
   }
 
   function showHatch(m) {
