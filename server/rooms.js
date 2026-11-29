@@ -140,6 +140,8 @@ export class BaseRoom extends Room {
     this.roomTime += dt;
     this.state.serverTime = this.roomTime;
     const boxes = getBoxes(this.world.meta, this.roomTime);
+    // Física em passo fixo de 1/60s (igual ao cliente), para os dois lados chegarem ao mesmo resultado.
+    this.pAcc = (this.pAcc || 0) + dt; let steps = 0; while (this.pAcc >= 1 / 60 - 1e-6 && steps < 8) { this.pAcc -= 1 / 60; steps++; }
     this.state.players.forEach((p, id) => {
       const b = this.bodies.get(id); let inp = this.inputs.get(id);
       if (p.stun > 0) { p.stun = Math.max(0, p.stun - dt); inp = { mx: 0, mz: 0, jump: false, down: false, ry: inp.ry, ay: inp.ay, ap: inp.ap }; }
@@ -153,7 +155,7 @@ export class BaseRoom extends Room {
       if (!p.alive) return;
       if (p.boost > 0) p.boost = Math.max(0, p.boost - dt); if (p.cloak > 0) p.cloak = Math.max(0, p.cloak - dt); if (p.luck > 0) p.luck = Math.max(0, p.luck - dt);
       b.spd = p.boost > 0 ? 1.6 : 1;
-      stepPlayer(b, inp, dt, this.world, boxes);
+      for (let i = 0; i < steps; i++) stepPlayer(b, inp, 1 / 60, this.world, boxes);
       p.x = b.x; p.y = b.y; p.z = b.z;
       if (b.y < this.world.meta.killY) { this.onVoid(id, p); return; }
       this.afterMove(id, p, b);

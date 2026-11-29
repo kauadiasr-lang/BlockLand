@@ -37,6 +37,18 @@ process.env.SAVE_FILE = '/tmp/claude-0/stealpet-test-saves.json'; try { (await i
   assert.ok(ty > 20, 'centro tem ilha, topo em y=' + ty);
   const hit = raycast(w2, [0.5, ty + 6, 0.5], [0, -1, 0], 12);
   assert.ok(hit && hit.y === ty && hit.face[1] === 1, 'raycast acerta o topo do bloco do centro');
+  // movimento fluido: acelera rápido sem teleportar, para suave, e perdoa a borda (coyote)
+  const acc = newBody({ x: 0.5, y: 10, z: 0.5 }); stepPlayer(acc, { mx: 1 }, 1 / 60, w);
+  assert.ok(acc.hx > 0 && acc.hx < 6.2, 'acelera em vez de saltar direto para a velocidade máxima, hx=' + acc.hx);
+  for (let i = 0; i < 12; i++) stepPlayer(acc, { mx: 1 }, 1 / 60, w);
+  assert.ok(Math.abs(acc.hx - 6.2) < 0.05, 'chega à velocidade máxima em ~0,2s, hx=' + acc.hx);
+  for (let i = 0; i < 12; i++) stepPlayer(acc, {}, 1 / 60, w);
+  assert.ok(Math.abs(acc.hx) < 0.05, 'para sem deslizar, hx=' + acc.hx);
+  const cy = newBody({ x: 0.5, y: 10, z: 0.5 }); for (let i = 0; i < 5; i++) stepPlayer(cy, {}, 1 / 60, w);
+  cy.onGround = false; cy.air = 0.05; cy.vy = -1; stepPlayer(cy, { jump: true }, 1 / 60, w);
+  assert.ok(cy.vy > 8, 'coyote: pula logo depois de sair da borda, vy=' + cy.vy);
+  const late = newBody({ x: 0.5, y: 10, z: 0.5 }); late.onGround = false; late.air = 0.3; late.vy = -1; stepPlayer(late, { jump: true }, 1 / 60, w);
+  assert.ok(late.vy < 8, 'não pula no ar depois do coyote, vy=' + late.vy);
   console.log('ok física + raycast');
 }
 

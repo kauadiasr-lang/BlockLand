@@ -1,7 +1,7 @@
 // Física determinística contra o mundo de blocos (+ caixas móveis opcionais).
 // Roda no servidor (autoridade) e no cliente (predição).
 import { B } from './blocks.js';
-export const CFG = { speed: 6.2, jump: 9.6, gravity: -28, halfW: 0.3, height: 1.8, maxFall: -50 };
+export const CFG = { speed: 6.2, jump: 9.6, gravity: -28, halfW: 0.3, height: 1.8, maxFall: -50, accelGround: 140, accelAir: 80, coyote: 0.1 };
 const EPS = 0.001;
 
 function voxelOverlap(world, p) {
@@ -20,7 +20,7 @@ function boxOverlap(p, b) {
 }
 
 export function newBody(pos) {
-  return { x: pos.x, y: pos.y, z: pos.z, vy: 0, kx: 0, kz: 0, onGround: false, ground: null };
+  return { x: pos.x, y: pos.y, z: pos.z, vy: 0, kx: 0, kz: 0, hx: 0, hz: 0, air: 0, onGround: false, ground: null };
 }
 
 // input: {mx,mz,jump}; boxes: caixas móveis [{minX..., vx, vz}]
@@ -35,7 +35,14 @@ export function stepPlayer(p, input, dt, world, boxes = []) {
   if (len > 1) { mx /= len; mz /= len; }
   const SPD = CFG.speed * (p.spd || 1); // multiplicador (poção/capa de velocidade)
 
-  if (input.jump && p.onGround) { p.vy = CFG.jump; p.onGround = false; p.ground = null; }
+  // Velocidade horizontal chega ao alvo com aceleração (andar/parar sem tranco); no ar o controle é um pouco menor.
+  p.hx = p.hx || 0; p.hz = p.hz || 0;
+  const tx = mx * SPD, tz = mz * SPD, ex = tx - (p.hx || 0), ez = tz - (p.hz || 0), el = Math.hypot(ex, ez);
+  if (el > 0) { const k = Math.min(el, (p.onGround ? CFG.accelGround : CFG.accelAir) * dt * (p.spd || 1)) / el; p.hx = (p.hx || 0) + ex * k; p.hz = (p.hz || 0) + ez * k; }
+  // "Coyote time": ainda dá para pular um instante depois de sair da borda.
+  p.air = p.onGround ? 0 : (p.air || 0) + dt;
+  if (input.jump && (p.onGround || (p.air < CFG.coyote && p.vy <= 0 && !p.jumped))) { p.vy = CFG.jump; p.onGround = false; p.ground = null; p.air = CFG.coyote; p.jumped = true; }
+  if (p.onGround) p.jumped = false;
   p.vy = Math.max(CFG.maxFall, p.vy + CFG.gravity * dt);
   const decay = Math.exp(-5 * dt);
   p.kx *= decay; p.kz *= decay;
@@ -43,17 +50,17 @@ export function stepPlayer(p, input, dt, world, boxes = []) {
   if (Math.abs(p.kz) < 0.01) p.kz = 0;
 
   // X
-  p.x += (mx * SPD + p.kx) * dt;
+  p.x += (p.hx + p.kx) * dt;
   if (voxelOverlap(world, p)) {
-    const dir = mx * SPD + p.kx;
+    const dir = p.hx + p.kx; p.hx = 0;
     p.x = dir > 0 ? Math.floor(p.x + CFG.halfW) - CFG.halfW - EPS : Math.floor(p.x - CFG.halfW) + 1 + CFG.halfW + EPS;
     p.kx = 0;
   }
   for (const b of boxes) if (!b.off && boxOverlap(p, b)) p.x = p.x >= (b.minX + b.maxX) / 2 ? b.maxX + CFG.halfW + EPS : b.minX - CFG.halfW - EPS;
   // Z
-  p.z += (mz * SPD + p.kz) * dt;
+  p.z += (p.hz + p.kz) * dt;
   if (voxelOverlap(world, p)) {
-    const dir = mz * SPD + p.kz;
+    const dir = p.hz + p.kz; p.hz = 0;
     p.z = dir > 0 ? Math.floor(p.z + CFG.halfW) - CFG.halfW - EPS : Math.floor(p.z - CFG.halfW) + 1 + CFG.halfW + EPS;
     p.kz = 0;
   }

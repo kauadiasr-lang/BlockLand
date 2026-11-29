@@ -61,7 +61,9 @@ function applySettings() {
   scene.fog.near = S.dist * 0.5; scene.fog.far = S.dist;
 }
 ['sens', 'fov', 'dist'].forEach((k) => { $(k).value = S[k]; $(k).oninput = (e) => { S[k] = +e.target.value; store.set(k, S[k]); applySettings(); }; });
-$('vol').value = S.vol; $('vol').oninput = (e) => { S.vol = +e.target.value; store.set('vol', S.vol); setSound(S.vol > 0, S.vol / 10); $('volVal').textContent = S.vol ? S.vol : 'mudo'; };
+$('vol').value = S.vol; $('vol').oninput = (e) => { S.vol = +e.target.value; store.set('vol', S.vol); setSound(S.vol > 0, S.vol / 10); $('volVal').textContent = S.vol ? S.vol : 'mudo';
+S.showHelp = store.get('showHelp', '0') === '1'; $('showHelp').checked = S.showHelp; $('showHelp').onchange = (e) => { S.showHelp = e.target.checked; store.set('showHelp', S.showHelp ? '1' : '0'); applyHelp(); };
+function applyHelp() { $('help').classList.toggle('hidden', !S.showHelp); } applyHelp(); };
 setSound(S.vol > 0, S.vol / 10); $('volVal').textContent = S.vol ? S.vol : 'mudo';
 applySettings();
 function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
@@ -118,7 +120,7 @@ const dl = new THREE.DirectionalLight('#ffffff', 1.0); dl.position.set(0.6, 1, 0
 // ---------------- Estado ----------------
 const G = {
   client: null, room: null, levelId: null, world: null, cm: null, meta: null,
-  body: null, yaw: 0, pitch: 0, keys: {}, mouse: { 0: false, 2: false }, lastAct: { 0: 0, 2: 0 },
+  body: null, prev: null, jbuf: 0, yaw: 0, pitch: 0, keys: {}, mouse: { 0: false, 2: false }, lastAct: { 0: 0, 2: 0 },
   fp: true, inGame: false, chatOpen: false, shopOpen: false, switching: false, name: 'Jogador',
   others: new Map(), decor: new THREE.Group(), tOff: null, lastSend: 0, swingT: 0,
   orbMeshes: new Map(), myAvatar: null, avStates: new Map(), moving: [], target: null, slot: 1, particles: [], tnts: [], shake: 0,
@@ -235,7 +237,7 @@ async function connect(roomName) {
     const room = await G.client.joinOrCreate(roomName, { name: G.name, look, token: playerToken() });
     G.room = room; G.retry = 0;
     setupWorld(roomName);
-    const sp = G.meta.spawn; G.body = newBody(sp); G.yaw = 0; G.pitch = 0;
+    const sp = G.meta.spawn; G.body = newBody(sp); G.prev = null; G.yaw = 0; G.pitch = 0;
     if (G.meta.block) { const bl = G.meta.block; G.yaw = Math.atan2(-(bl.x + 0.5 - sp.x), -(bl.z + 0.5 - sp.z)); G.pitch = -0.75; }
     if (roomName === 'stealpet') SP.attach(room); else { $('coinsHud').innerHTML = coinsHtml(); renderCoins(); }
     $('modeName').textContent = LEVELS[roomName].name;
@@ -560,7 +562,7 @@ addEventListener('keydown', (e) => {
   else if (e.code === 'KeyE') { if (G.levelId === 'skywars') { const { dir, eye } = aim(), b = raycast(G.world, eye, dir, 5); if (b && G.world.get(b.x, b.y, b.z) === BL.CHEST) G.room?.send('openChest', { x: b.x, y: b.y, z: b.z }); } else if (G.shopOpen) closeShop(); else if (nearOwnShopNow()) openShop(); }
   if (e.key === 'Escape' && G.shopOpen) closeShop();
   G.keys[e.code] = true;
-  if (e.code === 'Space') e.preventDefault();
+  if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) G.jbuf = 0.13; }
 });
 const nearOwnShopNow = () => { const me = G.room?.state.players.get(G.room.sessionId); return me && G.room.state.phase === 'playing' && me.alive && nearOwnShop(me); };
 addEventListener('keyup', (e) => { G.keys[e.code] = false; if (e.key === 'Tab') $('board').classList.add('hidden'); });
@@ -628,7 +630,7 @@ function readInput() {
   const sy = Math.sin(G.yaw), cy = Math.cos(G.yaw);
   let mx = -sy * f + cy * r, mz = -cy * f - sy * r;
   const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; }
-  return { mx, mz, jump: !!k.Space, down: !!(k.ShiftLeft || k.ShiftRight) };
+  return { mx, mz, jump: !!k.Space || G.jbuf > 0, down: !!(k.ShiftLeft || k.ShiftRight) };
 }
 
 // ---------------- Loop ----------------
@@ -648,13 +650,18 @@ function frame(now) {
     const frozen = me && (me.spectator || !me.alive);
 
     G.body.spd = me && me.boost > 0 ? 1.6 : 1;
-    if (!frozen) { acc += dt; while (acc >= 1 / 60) { stepPlayer(G.body, inp, 1 / 60, G.world, boxes); acc -= 1 / 60; } } else acc = 0;
+    if (G.jbuf > 0) G.jbuf -= dt;
+    const bd = G.body; G.prev ||= { x: bd.x, y: bd.y, z: bd.z };
+    if (!frozen) { acc += dt; while (acc >= 1 / 60) { G.prev.x = bd.x; G.prev.y = bd.y; G.prev.z = bd.z; stepPlayer(bd, inp, 1 / 60, G.world, boxes); acc -= 1 / 60; } } else { acc = 0; G.prev.x = bd.x; G.prev.y = bd.y; G.prev.z = bd.z; }
     if (now - G.lastSend > 50) { G.lastSend = now; room.send('input', { ...inp, ry: G.yaw, ay: G.yaw, ap: G.pitch }); }
 
     if (me) {
-      const dx = me.x - G.body.x, dy = me.y - G.body.y, dz = me.z - G.body.z, d = Math.hypot(dx, dy, dz);
-      if (frozen || d > 1.8) { G.body.x = me.x; G.body.y = me.y; G.body.z = me.z; G.body.vy = 0; G.body.kx = 0; G.body.kz = 0; }
-      else if (d > 0.04) { G.body.x += dx * 0.08; G.body.y += dy * 0.08; G.body.z += dz * 0.08; }
+      // Reconciliação suave: o servidor sempre está um pouco atrasado, então só corrige quando a diferença é grande.
+      const dx = me.x - bd.x, dy = me.y - bd.y, dz = me.z - bd.z, dh = Math.hypot(dx, dz), ady = Math.abs(dy);
+      const nudge = (kx, ky, kz) => { bd.x += dx * kx; bd.y += dy * ky; bd.z += dz * kz; G.prev.x += dx * kx; G.prev.y += dy * ky; G.prev.z += dz * kz; };
+      if (frozen || dh > 2.5 || ady > 3) { bd.x = G.prev.x = me.x; bd.y = G.prev.y = me.y; bd.z = G.prev.z = me.z; bd.vy = 0; bd.kx = 0; bd.kz = 0; bd.hx = 0; bd.hz = 0; }
+      else if (!inp.mx && !inp.mz && !inp.jump && bd.onGround) { if (dh > 0.03 || ady > 0.03) nudge(0.15, 0.15, 0.15); }
+      else { if (dh > 1.2) nudge(0.04, 0, 0.04); if (bd.onGround && ady > 0.6) nudge(0, 0.1, 0); }
     }
     if (G.inGame) { if (G.mouse[0]) act(0); if (G.mouse[2]) act(2); }
 
@@ -680,7 +687,8 @@ function frame(now) {
     if (G.levelId === 'stealpet' && me) SP.update(dt, clock, room, me);
 
     // câmera
-    const eye = new THREE.Vector3(G.body.x, G.body.y + 1.6, G.body.z);
+    const al = Math.min(1, acc * 60), rx = G.prev.x + (G.body.x - G.prev.x) * al, ry = G.prev.y + (G.body.y - G.prev.y) * al, rz = G.prev.z + (G.body.z - G.prev.z) * al;
+    const eye = new THREE.Vector3(rx, ry + 1.6, rz);
     const fpMode = G.fp || me?.spectator;
     if (fpMode) {
       camera.position.copy(eye); camera.rotation.set(G.pitch, G.yaw, 0);
@@ -695,7 +703,7 @@ function frame(now) {
     }
     if (G.myAvatar) {
       G.myAvatar.visible = !fpMode && !!(me && me.alive && !me.spectator);
-      G.myAvatar.position.set(G.body.x, G.body.y, G.body.z); G.myAvatar.rotation.y = G.yaw;
+      G.myAvatar.position.set(rx, ry, rz); G.myAvatar.rotation.y = G.yaw;
       if (me) G.myAvatar.userData.set({ sword: me.sword, armor: me.armor, team: me.team ? teamColor(me.team) : null });
       G.myAvatar.userData.animate(dt, Math.hypot(inp.mx, inp.mz) * 6, G.body.onGround, G.pitch);
     }

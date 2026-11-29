@@ -34,7 +34,7 @@
   <div id="stats" class="hidden"><div id="hearts"></div><div id="res"></div></div>
   <div id="hotbar" class="hidden"></div>
   <div id="chat"><div id="chatlog"></div><input id="chatin" class="hidden" maxlength="120" placeholder="Digite e aperte Enter..." autocomplete="off"></div>
-  <div id="help"><kbd>WASD</kbd> mover <kbd>Espaço</kbd> pular <kbd>Mouse</kbd> mirar · <kbd>E</kbd> ação <kbd>P</kbd> pets <kbd>L</kbd> trancar <kbd>Q</kbd> soltar <kbd>Tab</kbd> placar <kbd>V</kbd> câmera <kbd>1-4</kbd> emotes <kbd>Esc</kbd> menu</div>
+  <div id="help" class="hidden"><kbd>WASD</kbd> mover <kbd>Espaço</kbd> pular <kbd>Mouse</kbd> mirar · <kbd>E</kbd> ação <kbd>P</kbd> pets <kbd>L</kbd> trancar <kbd>Q</kbd> soltar <kbd>Tab</kbd> placar <kbd>V</kbd> câmera <kbd>1-4</kbd> emotes <kbd>Esc</kbd> menu</div>
   <div id="shop" class="hidden panel"></div>
   <div id="petsPanel" class="hidden panel"></div>
   <div id="trade" class="hidden panel"></div>
@@ -111,6 +111,18 @@
         <div class="setting"><label>Campo de visão <b id="fovVal"></b></label><input id="fov" type="range" min="60" max="100" step="1"></div>
         <div class="setting"><label>Volume dos efeitos sonoros <b id="volVal"></b></label><input id="vol" type="range" min="0" max="10" step="1"></div>
         <div class="setting"><label>Distância de renderização <b id="distVal"></b></label><input id="dist" type="range" min="40" max="200" step="10"></div>
+        <div class="setting"><label class="chk"><input id="showHelp" type="checkbox"> Mostrar dicas de teclas durante o jogo</label></div>
+        <div class="row-title">CONTROLES</div>
+        <div class="controls-grid">
+          <div><kbd>W A S D</kbd> mover</div><div><kbd>Espaço</kbd> pular</div>
+          <div><kbd>Mouse</kbd> mirar</div><div><kbd>Clique esq.</kbd> atacar / quebrar</div>
+          <div><kbd>Clique dir.</kbd> colocar bloco</div><div><kbd>E</kbd> ação / interagir</div>
+          <div><kbd>1-5</kbd> itens (Bedwars/Skywars) ou emotes (1-4)</div><div><kbd>V</kbd> trocar câmera</div>
+          <div><kbd>Tab</kbd> placar</div><div><kbd>Enter</kbd> chat</div>
+          <div><kbd>R</kbd> voltar ao checkpoint (Obby)</div><div><kbd>Esc</kbd> menu</div>
+          <div><kbd>P</kbd> pets (Steal a Pet)</div><div><kbd>L</kbd> trancar base (Steal a Pet)</div>
+          <div><kbd>Q</kbd> soltar pet (Steal a Pet)</div><div>No celular: joystick à esquerda, arraste à direita para olhar</div>
+        </div>
       </section>
     </main>
   </div>

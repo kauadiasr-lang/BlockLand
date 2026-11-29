@@ -238,3 +238,9 @@ Qualquer hospedagem que rode Node com WebSocket serve (Render, Railway, Fly.io, 
 - **Alerta de invasão**: aviso e alarme quando outro jogador entra na sua base (máx. 1 a cada 12s; invisíveis não disparam).
 - **Obby**: a tecla R volta ao último checkpoint (no celular, o botão VOLTAR).
 - **Reconexão automática**: se a conexão cair, o cliente tenta voltar ao mesmo modo até 3 vezes (a rodada em andamento de Bedwars/Skywars/Murder Mystery é perdida).
+
+## Movimento, controles e texturas (ajuste de jogabilidade)
+- **Movimento mais fluido**: o jogador acelera e para em ~0,05s (em vez de ir direto à velocidade máxima), com um pouco menos de controle no ar. **Coyote time** de 0,1s: dá para pular logo depois de sair da borda. **Buffer de pulo** de 0,13s: apertar pular um pouco antes de pousar já conta, e toques curtos não se perdem entre os envios de input.
+- **Servidor e cliente simulam no mesmo passo fixo de 1/60s** (antes o servidor usava passos variáveis de até 33ms, o que fazia as posições divergirem e o jogador ser "puxado" de volta). A câmera interpola entre os passos de física, e a correção contra o servidor só age quando a diferença é grande (parado: suave; andando: só acima de 1,2 bloco).
+- **Controles ficam em Configurações** (lista completa de teclas), e a barra de dicas no canto da tela só aparece se você ligar "Mostrar dicas de teclas durante o jogo".
+- **Texturas suavizadas**: cada bloco natural (grama, terra, pedra, madeira, folhas...) tem menos contraste de ruído e menos saturação, para o terreno cansar menos a vista.

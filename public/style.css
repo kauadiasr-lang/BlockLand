@@ -258,3 +258,7 @@ body.touch #menu { overflow-y: auto; -webkit-overflow-scrolling: touch; touch-ac
 }
 
 @media (max-height:460px){ body.touch #shop, body.touch #petsPanel, body.touch #trade { top:54%; width:min(560px,70vw); max-height:84vh; padding:8px 12px; font-size:13px } body.touch #shop h2, body.touch #petsPanel h2, body.touch #trade h2 { font-size:20px; margin:0 0 6px } body.touch #petsPanel h2 small { font-size:12px } }
+
+.controls-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px 18px; font-size: 15px; color: #dfe4ff; padding: 4px 2px 12px; }
+.controls-grid kbd { display: inline-block; min-width: 28px; text-align: center; margin-right: 6px; padding: 1px 7px; border-radius: 6px; background: #2c3563; border: 2px solid var(--ink); box-shadow: 0 2px 0 var(--ink); color: #fff; font-size: 13px; }
+.setting .chk { display: flex; align-items: center; gap: 10px; cursor: pointer; } .setting .chk input { width: 20px; height: 20px; accent-color: #58d44b; }

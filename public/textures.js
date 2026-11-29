@@ -257,10 +257,26 @@ function paint(name) {
   return t;
 }
 
+// Suaviza o ruído: aproxima cada pixel da cor média do bloco e tira um pouco da saturação, para o terreno não cansar a vista.
+const NATURAL = /^(grass_top|grass_side|dirt|stone|cobble|stone_brick|sand|leaves|blossom|planks|planks_dark|log_side|log_top|path_top|brick|obsidian)/;
+function soften(t, name) {
+  const k = NATURAL.test(name) ? 0.42 : 0.12, sat = NATURAL.test(name) ? 0.82 : 0.95;
+  let r = 0, g = 0, b = 0, n = 0;
+  for (let i = 0; i < t.d.length; i += 4) if (t.d[i + 3] > 200) { r += t.d[i]; g += t.d[i + 1]; b += t.d[i + 2]; n++; }
+  if (!n) return;
+  const m = [r / n, g / n, b / n];
+  for (let i = 0; i < t.d.length; i += 4) {
+    if (t.d[i + 3] < 200) continue;
+    let c = [t.d[i], t.d[i + 1], t.d[i + 2]]; c = mix(c, m, k);
+    const l = c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11; c = mix([l, l, l], c, sat);
+    t.d[i] = clamp(c[0]); t.d[i + 1] = clamp(c[1]); t.d[i + 2] = clamp(c[2]);
+  }
+}
+
 export function makeAtlas() {
   const c = document.createElement('canvas'); c.width = c.height = TILE * GRID;
   const g = c.getContext('2d');
-  TEX_NAMES.forEach((n, i) => { const t = paint(n); g.putImageData(new ImageData(t.d, TILE, TILE), (i % GRID) * TILE, Math.floor(i / GRID) * TILE); });
+  TEX_NAMES.forEach((n, i) => { const t = paint(n); soften(t, n); g.putImageData(new ImageData(t.d, TILE, TILE), (i % GRID) * TILE, Math.floor(i / GRID) * TILE); });
   const tex = new THREE.CanvasTexture(c);
   tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
