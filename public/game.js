@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { LEVELS, TEAMS, getBoxes } from '/shared/world.js';
 import { B } from '/shared/blocks.js';
-import { stepPlayer, newBody, raycast, rayBox } from '/shared/physics.js';
+import { advance, newBody, raycast, rayBox, MOVE } from '/shared/physics.js';
 import { makeAtlas, animateWater } from './textures.js';
 import { ChunkManager } from './mesher.js';
 import { makeAvatar, labelSprite } from './avatar.js';
@@ -120,7 +120,7 @@ const dl = new THREE.DirectionalLight('#ffffff', 1.0); dl.position.set(0.6, 1, 0
 // ---------------- Estado ----------------
 const G = {
   client: null, room: null, levelId: null, world: null, cm: null, meta: null,
-  body: null, prev: null, jbuf: 0, yaw: 0, pitch: 0, keys: {}, mouse: { 0: false, 2: false }, lastAct: { 0: 0, 2: 0 },
+  body: null, jc: 0, jcSeen: 0, face: 0, camY: null, yaw: 0, pitch: 0, keys: {}, mouse: { 0: false, 2: false }, lastAct: { 0: 0, 2: 0 },
   fp: true, inGame: false, chatOpen: false, shopOpen: false, switching: false, name: 'Jogador',
   others: new Map(), decor: new THREE.Group(), tOff: null, lastSend: 0, swingT: 0,
   orbMeshes: new Map(), myAvatar: null, avStates: new Map(), moving: [], target: null, slot: 1, particles: [], tnts: [], shake: 0,
@@ -237,7 +237,7 @@ async function connect(roomName) {
     const room = await G.client.joinOrCreate(roomName, { name: G.name, look, token: playerToken() });
     G.room = room; G.retry = 0;
     setupWorld(roomName);
-    const sp = G.meta.spawn; G.body = newBody(sp); G.prev = null; G.yaw = 0; G.pitch = 0;
+    const sp = G.meta.spawn; G.body = newBody(sp); G.face = 0; G.camY = null; G.jcSeen = G.jc; G.yaw = 0; G.pitch = 0;
     if (G.meta.block) { const bl = G.meta.block; G.yaw = Math.atan2(-(bl.x + 0.5 - sp.x), -(bl.z + 0.5 - sp.z)); G.pitch = -0.75; }
     if (roomName === 'stealpet') SP.attach(room); else { $('coinsHud').innerHTML = coinsHtml(); renderCoins(); }
     $('modeName').textContent = LEVELS[roomName].name;
@@ -546,6 +546,9 @@ $('nameIn').value = store.get('name', '');
 $('nameIn').addEventListener('input', renderPreview);
 
 // ---------------- Entrada ----------------
+// Perdeu o foco (trocou de aba/janela): solta teclas e botões do mouse, senão o personagem continua andando sozinho.
+const clearHeld = () => { G.keys = {}; G.mouse = { 0: false, 2: false }; };
+addEventListener('blur', clearHeld); document.addEventListener('visibilitychange', () => { if (document.hidden) clearHeld(); });
 addEventListener('keydown', (e) => {
   if (G.chatOpen) {
     if (e.key === 'Enter') { const v = $('chatin').value.trim(); if (v && G.room) G.room.send('chat', v); closeChat(); } else if (e.key === 'Escape') closeChat();
@@ -562,7 +565,7 @@ addEventListener('keydown', (e) => {
   else if (e.code === 'KeyE') { if (G.levelId === 'skywars') { const { dir, eye } = aim(), b = raycast(G.world, eye, dir, 5); if (b && G.world.get(b.x, b.y, b.z) === BL.CHEST) G.room?.send('openChest', { x: b.x, y: b.y, z: b.z }); } else if (G.shopOpen) closeShop(); else if (nearOwnShopNow()) openShop(); }
   if (e.key === 'Escape' && G.shopOpen) closeShop();
   G.keys[e.code] = true;
-  if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) G.jbuf = 0.13; }
+  if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) G.jc++; }
 });
 const nearOwnShopNow = () => { const me = G.room?.state.players.get(G.room.sessionId); return me && G.room.state.phase === 'playing' && me.alive && nearOwnShop(me); };
 addEventListener('keyup', (e) => { G.keys[e.code] = false; if (e.key === 'Tab') $('board').classList.add('hidden'); });
@@ -630,11 +633,20 @@ function readInput() {
   const sy = Math.sin(G.yaw), cy = Math.cos(G.yaw);
   let mx = -sy * f + cy * r, mz = -cy * f - sy * r;
   const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; }
-  return { mx, mz, jump: !!k.Space || G.jbuf > 0, down: !!(k.ShiftLeft || k.ShiftRight) };
+  return { mx, mz, jump: !!k.Space, down: !!(k.ShiftLeft || k.ShiftRight) };
 }
 
 // ---------------- Loop ----------------
-let last = performance.now(), acc = 0, clock = 0;
+// Modo de depuração do movimento: só aparece com ?debug=1 na URL (ou localStorage debugMove=1). Jogadores normais não veem.
+const DEBUG = /[?&]debug(=1|=true)?(&|$)/.test(location.search) || store.get('debugMove', '0') === '1';
+let dbgEl = null, fpsAvg = 60;
+function updateDebug(dt, b) {
+  if (!dbgEl) { dbgEl = document.createElement('pre'); dbgEl.id = 'dbgMove'; dbgEl.style.cssText = 'position:fixed;left:8px;top:84px;z-index:60;margin:0;padding:6px 8px;background:rgba(0,0,0,.62);color:#9fffa0;font:11px/1.35 monospace;pointer-events:none;white-space:pre;border-radius:6px'; document.body.append(dbgEl); }
+  fpsAvg += (1 / Math.max(dt, 1e-3) - fpsAvg) * 0.05;
+  const sp = Math.hypot(b.hx, b.hz), names = ['parado', 'andando', 'subindo', 'caindo', 'pousando'];
+  dbgEl.textContent = `fps ${fpsAvg.toFixed(0)}  passo ${(MOVE.step * 1000).toFixed(1)}ms\nestado ${names[b.state]}  chão ${b.onGround ? 'sim' : 'não'}  ar ${b.air.toFixed(2)}s\nvel ${sp.toFixed(2)} / ${(MOVE.maxSpeed * (b.spd || 1)).toFixed(2)}  vy ${b.vy.toFixed(2)}\nvetor ${b.hx.toFixed(2)}, ${b.hz.toFixed(2)}\nbuffer ${b.jbuf.toFixed(2)}  coyote ${Math.max(0, MOVE.coyote - b.air).toFixed(2)}  pousou ${b.landT.toFixed(2)}\npos ${b.x.toFixed(2)} ${b.y.toFixed(2)} ${b.z.toFixed(2)}\nacel ${MOVE.accelGround}/${MOVE.decelGround} ar ${MOVE.accelAir}/${MOVE.decelAir}  pulo ${MOVE.jumpSpeed} g ${MOVE.gravityUp}/${MOVE.gravityDown}`;
+}
+let last = performance.now(), clock = 0;
 const _v = new THREE.Vector3();
 function frame(now) {
   requestAnimationFrame(frame);
@@ -650,16 +662,15 @@ function frame(now) {
     const frozen = me && (me.spectator || !me.alive);
 
     G.body.spd = me && me.boost > 0 ? 1.6 : 1;
-    if (G.jbuf > 0) G.jbuf -= dt;
-    const bd = G.body; G.prev ||= { x: bd.x, y: bd.y, z: bd.z };
-    if (!frozen) { acc += dt; while (acc >= 1 / 60) { G.prev.x = bd.x; G.prev.y = bd.y; G.prev.z = bd.z; stepPlayer(bd, inp, 1 / 60, G.world, boxes); acc -= 1 / 60; } } else { acc = 0; G.prev.x = bd.x; G.prev.y = bd.y; G.prev.z = bd.z; }
-    if (now - G.lastSend > 50) { G.lastSend = now; room.send('input', { ...inp, ry: G.yaw, ay: G.yaw, ap: G.pitch }); }
+    const bd = G.body, press = G.jc !== G.jcSeen; G.jcSeen = G.jc;
+    if (!frozen) advance(bd, press && G.inGame ? { ...inp, press: true } : inp, dt, G.world, boxes); else { bd.acc = 0; bd.px = bd.x; bd.py = bd.y; bd.pz = bd.z; }
+    if (now - G.lastSend > 50) { G.lastSend = now; room.send('input', { ...inp, jc: G.jc, ry: G.face, ay: G.yaw, ap: G.pitch }); }
 
     if (me) {
       // Reconciliação suave: o servidor sempre está um pouco atrasado, então só corrige quando a diferença é grande.
       const dx = me.x - bd.x, dy = me.y - bd.y, dz = me.z - bd.z, dh = Math.hypot(dx, dz), ady = Math.abs(dy);
-      const nudge = (kx, ky, kz) => { bd.x += dx * kx; bd.y += dy * ky; bd.z += dz * kz; G.prev.x += dx * kx; G.prev.y += dy * ky; G.prev.z += dz * kz; };
-      if (frozen || dh > 2.5 || ady > 3) { bd.x = G.prev.x = me.x; bd.y = G.prev.y = me.y; bd.z = G.prev.z = me.z; bd.vy = 0; bd.kx = 0; bd.kz = 0; bd.hx = 0; bd.hz = 0; }
+      const nudge = (kx, ky, kz) => { bd.x += dx * kx; bd.y += dy * ky; bd.z += dz * kz; bd.px += dx * kx; bd.py += dy * ky; bd.pz += dz * kz; };
+      if (frozen || dh > 2.5 || ady > 3) { bd.x = bd.px = me.x; bd.y = bd.py = me.y; bd.z = bd.pz = me.z; bd.vy = 0; bd.kx = 0; bd.kz = 0; bd.hx = 0; bd.hz = 0; }
       else if (!inp.mx && !inp.mz && !inp.jump && bd.onGround) { if (dh > 0.03 || ady > 0.03) nudge(0.15, 0.15, 0.15); }
       else { if (dh > 1.2) nudge(0.04, 0, 0.04); if (bd.onGround && ady > 0.6) nudge(0, 0.1, 0); }
     }
@@ -684,7 +695,7 @@ function frame(now) {
       _v.set(p.x + s.vx * lead, p.y + s.vy * lead * 0.5, p.z + s.vz * lead);
       if (_v.distanceTo(av.position) > 4) av.position.copy(_v); else av.position.lerp(_v, kp);
       s.spd += (Math.hypot(s.vx, s.vz) - s.spd) * (1 - Math.exp(-dt * 12)); const speed = s.spd;
-      let dyaw = p.ry - av.rotation.y; dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw)); av.rotation.y += dyaw * 0.35;
+      let dyaw = p.ry - av.rotation.y; dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw)); av.rotation.y += dyaw * (1 - Math.exp(-dt * 14));
       av.userData.set({ sword: p.sword, armor: p.armor, team: p.team ? teamColor(p.team) : null });
       if (p.swing !== s.swing) { s.swing = p.swing; av.userData.attack(); }
       av.userData.animate(dt, speed, Math.abs(s.vy) < 1.5, p.pitch);
@@ -694,8 +705,10 @@ function frame(now) {
     if (G.levelId === 'stealpet' && me) SP.update(dt, clock, room, me);
 
     // câmera
-    const al = Math.min(1, acc * 60), rx = G.prev.x + (G.body.x - G.prev.x) * al, ry = G.prev.y + (G.body.y - G.prev.y) * al, rz = G.prev.z + (G.body.z - G.prev.z) * al;
-    const eye = new THREE.Vector3(rx, ry + 1.6, rz);
+    const al = Math.min(1, G.body.acc / MOVE.step), rx = G.body.px + (G.body.x - G.body.px) * al, ry = G.body.py + (G.body.y - G.body.py) * al, rz = G.body.pz + (G.body.z - G.body.pz) * al;
+    // câmera: suaviza só a altura (degraus e pousos não dão trancos); o resto segue o personagem sem atraso
+    G.camY = G.camY === null || Math.abs(ry - G.camY) > 1.5 ? ry : G.camY + (ry - G.camY) * (1 - Math.exp(-dt * 22));
+    const eye = new THREE.Vector3(rx, G.camY + 1.6, rz);
     const fpMode = G.fp || me?.spectator;
     if (fpMode) {
       camera.position.copy(eye); camera.rotation.set(G.pitch, G.yaw, 0);
@@ -710,10 +723,14 @@ function frame(now) {
     }
     if (G.myAvatar) {
       G.myAvatar.visible = !fpMode && !!(me && me.alive && !me.spectator);
-      G.myAvatar.position.set(rx, ry, rz); G.myAvatar.rotation.y = G.yaw;
+      // o boneco gira aos poucos para a direção em que anda (ou para onde você mira, ao atacar/na 1ª pessoa)
+      const aiming = fpMode || G.mouse[0] || G.mouse[2] || G.swingT > 0, hs = Math.hypot(G.body.hx, G.body.hz);
+      if (aiming) G.face = G.yaw; else if (hs > 0.6) { const target = Math.atan2(-G.body.hx, -G.body.hz); let d = target - G.face; d = Math.atan2(Math.sin(d), Math.cos(d)); G.face += d * (1 - Math.exp(-dt * 16)); }
+      G.myAvatar.position.set(rx, ry, rz); G.myAvatar.rotation.y = G.face;
       if (me) G.myAvatar.userData.set({ sword: me.sword, armor: me.armor, team: me.team ? teamColor(me.team) : null });
       G.myAvatar.userData.animate(dt, Math.hypot(G.body.hx || 0, G.body.hz || 0), G.body.onGround, G.pitch);
     }
+    if (DEBUG) updateDebug(dt, G.body);
     // mão em primeira pessoa
     if (me) { const bat = G.levelId === 'stealpet', mm = G.levelId === 'murder', knife = mm && me.role === 'murderer' && me.alive, gun = mm && me.gun > 0 && me.alive; vmSword.visible = me.sword > 0 || bat || knife || gun; vmSword.material.color.set(gun ? '#2b2f3a' : knife ? '#e8ecf5' : bat ? '#c68a4a' : ['#cfd3da', '#8d8f96', '#e6e9ee', '#59e3ee'][me.sword]); }
     G.swingT = Math.max(0, G.swingT - dt);

@@ -13,7 +13,7 @@ import { sanitizeLook, DEFAULT_LOOK, HAIR, HEAD_ITEMS } from '../shared/looks.js
 import { BIOMES, PETS, MUTATIONS, EVENTS, rollEgg, petIncome, stealTime } from '../shared/pets.js';
 import { buildObby, buildHub, buildBedwars, OBBY_PLATFORMS, getBoxes, TEAMS } from '../shared/world.js';
 import { B } from '../shared/blocks.js';
-import { stepPlayer, newBody, raycast } from '../shared/physics.js';
+import { stepPlayer, advance, newBody, raycast, MOVE, STATE } from '../shared/physics.js';
 
 const require = createRequire(import.meta.url);
 const { Client } = require('colyseus.js');
@@ -49,6 +49,25 @@ process.env.SAVE_FILE = '/tmp/claude-0/stealpet-test-saves.json'; try { (await i
   assert.ok(cy.vy > 8, 'coyote: pula logo depois de sair da borda, vy=' + cy.vy);
   const late = newBody({ x: 0.5, y: 10, z: 0.5 }); late.onGround = false; late.air = 0.3; late.vy = -1; stepPlayer(late, { jump: true }, 1 / 60, w);
   assert.ok(late.vy < 8, 'não pula no ar depois do coyote, vy=' + late.vy);
+  // novo controlador: independente do FPS, diagonal normalizada, buffer de pulo, impulso no ar, estado de pouso
+  const flat = { solid: (x, y) => y < 10, get: () => 0 };
+  const run = (frames) => { const q = newBody({ x: 0, y: 10, z: 0 }); let t = 0, i = 0; while (t < 2.0) { const dt = frames[i++ % frames.length]; advance(q, { mx: 1 }, dt, flat); t += dt; } return q; };
+  const f60 = run([1 / 60]), f144 = run([1 / 144]), f20 = run([1 / 20]), fj = run([0.004, 0.03, 0.011, 0.05, 0.016]);
+  for (const q of [f144, f20, fj]) assert.ok(Math.abs(q.x - f60.x) < 0.35, 'mesma distância em FPS diferentes: ' + q.x.toFixed(2) + ' vs ' + f60.x.toFixed(2));
+  const dg = newBody({ x: 0, y: 10, z: 0 }); for (let i = 0; i < 60; i++) stepPlayer(dg, { mx: 1, mz: 1 }, 1 / 60, flat);
+  assert.ok(Math.abs(Math.hypot(dg.hx, dg.hz) - MOVE.maxSpeed) < 0.05, 'diagonal não passa da velocidade máxima, v=' + Math.hypot(dg.hx, dg.hz).toFixed(2));
+  const bf = newBody({ x: 0, y: 10.2, z: 0 }); let jumpedAt = -1;
+  for (let i = 0; i < 80 && jumpedAt < 0; i++) { stepPlayer(bf, { press: i === 0 }, 1 / 60, flat); if (bf.vy > 5) jumpedAt = i; }
+  const nb = newBody({ x: 0, y: 14, z: 0 }); let early = false; for (let i = 0; i < 80; i++) { stepPlayer(nb, { press: i === 0 }, 1 / 60, flat); if (nb.vy > 5) early = true; }
+  assert.ok(!early, 'buffer de pulo expira: apertar muito antes de pousar não pula sozinho depois');
+  assert.ok(jumpedAt > 0, 'buffer de pulo: apertar antes de pousar faz pular ao tocar o chão');
+  const air = newBody({ x: 0, y: 10, z: 0 }); for (let i = 0; i < 40; i++) stepPlayer(air, { mx: 1 }, 1 / 60, flat); stepPlayer(air, { mx: 1, jump: true }, 1 / 60, flat);
+  const vA = air.hx; for (let i = 0; i < 12; i++) stepPlayer(air, {}, 1 / 60, flat);
+  assert.ok(!air.onGround && air.hx > vA * 0.6, 'soltar o controle no ar mantém o impulso: ' + air.hx.toFixed(2) + ' de ' + vA.toFixed(2));
+  let sawLand = false; for (let i = 0; i < 90; i++) { stepPlayer(air, {}, 1 / 60, flat); if (air.state === STATE.LAND) sawLand = true; }
+  assert.ok(sawLand && air.onGround, 'passa pelo estado "pousando" ao aterrissar');
+  const hold = newBody({ x: 0, y: 10, z: 0 }); let jumps = 0, was = true; for (let i = 0; i < 240; i++) { stepPlayer(hold, { jump: true }, 1 / 60, flat); if (!hold.onGround && was) jumps++; was = hold.onGround; }
+  assert.ok(jumps >= 3 && jumps <= 6, 'segurar pular repete o pulo ao pousar, sem pulo duplo no ar: ' + jumps);
   console.log('ok física + raycast');
 }
 
@@ -501,7 +520,7 @@ try {
       assert.equal(sp2.coins, 4200, 'capa custa 800');
       const b2 = rm.bodies.get(P2.sessionId); await wait(120); assert.equal(b2.spd, 1.6, 'física aplica 1.6x');
       P2.send('gear', { id: 'cloak' }); await until(() => sp2.cloak > 20, 3000, 'capa de invisibilidade');
-      const slow = { x: 0, y: 10, z: 0, vy: 0, onGround: true, kx: 0, kz: 0, spd: 1 }, fast = { ...slow, spd: 1.6 };
+      const slow = Object.assign(newBody({ x: 0, y: 10, z: 0 }), { onGround: true, spd: 1 }), fast = { ...slow, spd: 1.6 };
       for (let i = 0; i < 30; i++) { stepPlayer(slow, { mx: 1 }, 1 / 30, buildPetWorld()); stepPlayer(fast, { mx: 1 }, 1 / 30, buildPetWorld()); }
       assert.ok(fast.x > slow.x * 1.5, 'velocidade maior anda mais: ' + fast.x.toFixed(1) + ' vs ' + slow.x.toFixed(1));
       console.log('ok renascer, engrenagens e velocidade');

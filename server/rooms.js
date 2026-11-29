@@ -5,7 +5,7 @@ import { Schema, MapSchema, defineTypes } from '@colyseus/schema';
 import { B, isBed } from '../shared/blocks.js';
 import { LEVELS, TEAMS, getBoxes } from '../shared/world.js';
 import { FACTORY, factoryCost, REBIRTH, rebirthCost, BIOMES, PETS, RARITIES, SIZES, MUTATIONS, EVENTS, rollEgg, petIncome, petValue, stealTime } from '../shared/pets.js';
-import { stepPlayer, newBody, CFG } from '../shared/physics.js';
+import { advance, newBody, CFG } from '../shared/physics.js';
 import { sanitizeLook, PRESETS } from '../shared/looks.js';
 import { Brain, BOT_NAMES } from './bots.js';
 const { Room } = colyseus;
@@ -61,7 +61,7 @@ export class BaseRoom extends Room {
 
     this.onMessage('input', (client, m) => {
       this.inputs.set(client.sessionId, {
-        mx: num(m?.mx, -1, 1), mz: num(m?.mz, -1, 1), jump: !!m?.jump, down: !!m?.down,
+        mx: num(m?.mx, -1, 1), mz: num(m?.mz, -1, 1), jump: !!m?.jump, down: !!m?.down, jc: Math.floor(num(m?.jc, 0, 1e9)),
         ry: num(m?.ry, -7, 7), ay: num(m?.ay, -7, 7), ap: num(m?.ap, -1.6, 1.6),
       });
     });
@@ -141,11 +141,9 @@ export class BaseRoom extends Room {
     this.roomTime += dt;
     this.state.serverTime = this.roomTime;
     const boxes = getBoxes(this.world.meta, this.roomTime);
-    // Física em passo fixo de 1/60s (igual ao cliente), para os dois lados chegarem ao mesmo resultado.
-    this.pAcc = (this.pAcc || 0) + dt; let steps = 0; while (this.pAcc >= 1 / 60 - 1e-6 && steps < 8) { this.pAcc -= 1 / 60; steps++; }
     this.state.players.forEach((p, id) => {
       const b = this.bodies.get(id); let inp = this.inputs.get(id);
-      if (p.stun > 0) { p.stun = Math.max(0, p.stun - dt); inp = { mx: 0, mz: 0, jump: false, down: false, ry: inp.ry, ay: inp.ay, ap: inp.ap }; }
+      if (p.stun > 0) { p.stun = Math.max(0, p.stun - dt); inp = { mx: 0, mz: 0, jump: false, down: false, jc: inp.jc, ry: inp.ry, ay: inp.ay, ap: inp.ap }; }
       p.ry = inp.ry; p.pitch = inp.ap;
       if (p.spectator) { // voa
         const sp = 12;
@@ -156,7 +154,9 @@ export class BaseRoom extends Room {
       if (!p.alive) return;
       if (p.boost > 0) p.boost = Math.max(0, p.boost - dt); if (p.cloak > 0) p.cloak = Math.max(0, p.cloak - dt); if (p.luck > 0) p.luck = Math.max(0, p.luck - dt);
       b.spd = p.boost > 0 ? 1.6 : 1;
-      for (let i = 0; i < steps; i++) stepPlayer(b, inp, 1 / 60, this.world, boxes);
+      // novo toque de pulo = contador do cliente mudou desde o último tick (não depende de pegar o instante exato)
+      const press = b.jc !== undefined && inp.jc !== undefined && inp.jc !== b.jc; if (inp.jc !== undefined) b.jc = inp.jc;
+      advance(b, press ? { ...inp, press: true } : inp, dt, this.world, boxes);
       p.x = b.x; p.y = b.y; p.z = b.z;
       if (b.y < this.world.meta.killY) { this.onVoid(id, p); return; }
       this.afterMove(id, p, b);

@@ -239,9 +239,12 @@ Qualquer hospedagem que rode Node com WebSocket serve (Render, Railway, Fly.io, 
 - **Obby**: a tecla R volta ao último checkpoint (no celular, o botão VOLTAR).
 - **Reconexão automática**: se a conexão cair, o cliente tenta voltar ao mesmo modo até 3 vezes (a rodada em andamento de Bedwars/Skywars/Murder Mystery é perdida).
 
-## Movimento, controles e texturas (ajuste de jogabilidade)
-- **Movimento mais fluido**: o jogador acelera e para em ~0,05s (em vez de ir direto à velocidade máxima), com um pouco menos de controle no ar. **Coyote time** de 0,1s: dá para pular logo depois de sair da borda. **Buffer de pulo** de 0,13s: apertar pular um pouco antes de pousar já conta, e toques curtos não se perdem entre os envios de input.
-- **Servidor e cliente simulam no mesmo passo fixo de 1/60s** (antes o servidor usava passos variáveis de até 33ms, o que fazia as posições divergirem e o jogador ser "puxado" de volta). A câmera interpola entre os passos de física, e a correção contra o servidor só age quando a diferença é grande (parado: suave; andando: só acima de 1,2 bloco).
-- **Controles ficam em Configurações** (lista completa de teclas), e a barra de dicas no canto da tela só aparece se você ligar "Mostrar dicas de teclas durante o jogo".
-- **Texturas suavizadas**: cada bloco natural (grama, terra, pedra, madeira, folhas...) tem menos contraste de ruído e menos saturação, para o terreno cansar menos a vista.
-- **Outros jogadores e animação**: a posição dos outros jogadores é suavizada por tempo (não por frame) com uma estimativa de velocidade entre as atualizações do servidor, que agora saem a 30/s (antes 20/s). As pernas e os braços do boneco aceleram e param aos poucos, sem estalar entre parado, andando e pulando; a animação do seu boneco segue a velocidade real.
+## Movimento, controles e texturas
+- **Controlador de movimento novo e único** (`shared/movement.js`), igual no servidor e no cliente, com todos os parâmetros em `MOVE`: aceleração e frenagem rápidas (sem teleporte de velocidade), impulso mantido no ar, **coyote time** (0,1 s), **buffer de pulo** (0,13 s), gravidade um pouco mais firme na descida, diagonal normalizada e joystick analógico. O pulo é enviado ao servidor como contador de toques, então **um toque curto nunca se perde**.
+- **Passo fixo de 1/60 s** nos dois lados (independente do FPS), câmera interpolada entre os passos, reconciliação com o servidor só quando a diferença é grande e correção de altura suave na câmera.
+- **Boneco**: gira aos poucos para a direção em que anda (ao atacar/mirar ou em 1ª pessoa, acompanha a câmera); pernas e braços aceleram e param aos poucos; os outros jogadores são suavizados por tempo, com o estado enviado a 30/s.
+- **Depuração do movimento**: abra o jogo com `?debug=1` na URL para ver fps, estado, velocidade, vetor, chão, buffer/coyote e parâmetros. Jogadores normais não veem.
+- **Perda de foco** (trocar de aba/janela) solta teclas e mouse.
+- **Controles ficam em Configurações** (lista completa de teclas), e a dica no canto da tela só aparece se você ligar "Mostrar dicas de teclas durante o jogo".
+- **Texturas suavizadas**: blocos naturais (grama, terra, pedra, madeira, folhas...) com menos contraste de ruído e menos saturação.
+- Investigação, limitações e tabela de parâmetros: [`docs/reverse-engineering/meeland-movement.md`](docs/reverse-engineering/meeland-movement.md). **Os números do Meeland não puderam ser medidos com confiança** (o navegador de teste roda sem GPU); os valores do Blocky Land vêm de calibração própria.

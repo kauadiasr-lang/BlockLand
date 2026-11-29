@@ -16,7 +16,7 @@ export function initTouch({ G, act, openMenu, S }) {
   const press = (code) => { dispatchEvent(new KeyboardEvent('keydown', { code, key: code })); dispatchEvent(new KeyboardEvent('keyup', { code, key: code })); };
   const hold = (el, on, off) => { const d = (e) => { e.preventDefault(); e.stopPropagation(); el.classList.add('on'); on(); }, u = (e) => { e.preventDefault(); el.classList.remove('on'); off?.(); }; el.addEventListener('touchstart', d, { passive: false }); el.addEventListener('touchend', u, { passive: false }); el.addEventListener('touchcancel', u, { passive: false }); };
   // botões
-  hold($('tbJump'), () => { G.keys.Space = true; G.jbuf = 0.13; }, () => { G.keys.Space = false; });
+  hold($('tbJump'), () => { G.keys.Space = true; G.jc++; }, () => { G.keys.Space = false; });
   hold($('tbAct'), () => { G.mouse[0] = true; act(0, true); }, () => { G.mouse[0] = false; });
   hold($('tbPlace'), () => { G.mouse[2] = true; act(2, true); }, () => { G.mouse[2] = false; });
   hold($('tbE'), () => { press('KeyE'); G.keys.KeyE = true; }, () => { G.keys.KeyE = false; });
