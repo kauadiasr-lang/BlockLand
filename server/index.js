@@ -17,7 +17,7 @@ const app = express();
 app.use(compression()); // gzip: acelera bastante o carregamento remoto (three.js tem ~1,2 MB)
 app.use(express.static(path.join(root, 'public')));
 app.use('/shared', express.static(path.join(root, 'shared')));
-app.use('/vendor/three', express.static(path.join(root, 'node_modules/three')));
+app.use('/vendor/three', express.static(path.join(root, 'node_modules/three'), { maxAge: '7d' })); // biblioteca com versão fixa: o navegador pode guardar em cache
 // Quantidade de jogadores por modo, para o menu.
 app.get('/healthz', (_, res) => res.type('text').send('ok'));
 app.get('/api/top', (_, res) => res.json(topSaves(8)));
