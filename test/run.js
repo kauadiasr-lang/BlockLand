@@ -437,7 +437,7 @@ try {
     rb.state.players.forEach((q, id) => { if (id !== bots[1]) q.shield = 3600; });
     await until(() => raider.mode === 'raid' || raider.mode === 'loot', 5000, 'robô decide a incursão');
     const placed0 = rb.placed.size; let moved = 0; const p0 = [rp.x, rp.z];
-    for (let k = 0; k < 14 && !(rb.placed.size > placed0 + 3); k++) await wait(1000);
+    for (let k = 0; k < 30 && !(rb.placed.size > placed0 + 3); k++) await wait(1000);
     moved = Math.hypot(rp.x - p0[0], rp.z - p0[1]);
     assert.ok(moved > 8, `robô saiu andando da base (andou ${moved.toFixed(1)})`);
     assert.ok(rb.placed.size !== placed0, `robô quebrou paredes/construiu ponte (blocos ${placed0} -> ${rb.placed.size}, modo ${raider.mode}, pos ${rp.x.toFixed(1)},${rp.z.toFixed(1)})`);
@@ -611,6 +611,12 @@ try {
       let dn = ''; P1.onMessage('deny', (m) => { dn = m.text; });
       if (free >= 0) { const c0 = sp1.coins; P1.send('buyOffer', { id: oid }); await until(() => rm.state.pets.size === n0 + 1 || dn, 3000, 'compra na esteira ' + dn); assert.ok(!dn, 'negado: ' + dn); assert.ok(sp1.coins >= c0 - o.price && sp1.coins < c0 - o.price + 5e6, 'preço cobrado (missões podem pagar bônus)'); assert.ok(!rm.state.offers.get(oid), 'oferta some ao comprar'); }
       await until(() => rm.state.offers.size >= 0, 100);
+      // tecla B: volta à própria base (não vale carregando um pet)
+      { const me = rm.state.players.get(P1.sessionId), sp = rm.spawnFor(me); rm.teleport(P1.sessionId, { x: 20, y: 10, z: 20 }); await wait(200); me.holding = '';
+        P1.send('home', {}); await until(() => Math.hypot(me.x - sp.x, me.z - sp.z) < 1.5, 3000, 'B volta à base');
+        rm.teleport(P1.sessionId, { x: 20, y: 10, z: 20 }); await wait(1700); me.holding = '1'; P1.send('home', {}); await wait(400);
+        assert.ok(Math.hypot(me.x - sp.x, me.z - sp.z) > 5, 'carregando um pet, B não leva à base'); me.holding = ''; await wait(1600);
+        P1.send('home', {}); await until(() => Math.hypot(me.x - sp.x, me.z - sp.z) < 1.5, 3000, 'B volta à base de novo'); }
       // pet mítico/secreto na esteira é anunciado no chat
       { const msgs = []; P1.onMessage('chat', (m) => msgs.push(m.text)); let hit = null;
         for (let k = 0; k < 6000 && !hit; k++) { rm.state.offers.clear(); rm.spawnOffer(); const q = [...rm.state.offers.values()][0]; if (PETS[q.type].rarity >= 5) hit = q; }

@@ -276,6 +276,7 @@ export function createStealPet(ctx) {
       const egg = nearestEgg(); if (egg) room.send('buyEgg', { biome: egg.b.id });
     } else if (code === 'KeyQ') { if (me.holding) room.send('drop', {}); }
     else if (code === 'KeyL') room.send('lock', {});
+    else if (code === 'KeyB') { if (me.holding) toast('Solte ou guarde o pet antes de voltar à base', 1800); else room.send('home', {}); }
     else if (code === 'KeyP') togglePanel(room);
   }
 

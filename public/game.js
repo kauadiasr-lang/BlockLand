@@ -566,14 +566,14 @@ addEventListener('keydown', (e) => {
     return;
   }
   if (!G.inGame) return;
-  if (G.editor && /^(KeyE|KeyQ|KeyL|KeyP|KeyR|Digit\d)$/.test(e.code)) return; // no editor essas teclas não fazem as ações do modo (E abre os blocos)
+  if (G.editor && /^(KeyE|KeyQ|KeyL|KeyP|KeyB|KeyR|Digit\d)$/.test(e.code)) return; // no editor essas teclas não fazem as ações do modo (E abre os blocos)
   if (e.key === 'Enter') { e.preventDefault(); openChat(); return; }
   if (e.key === 'Tab') { e.preventDefault(); $('board').classList.remove('hidden'); renderBoard(); }
   if (e.code === 'KeyV') G.fp = !G.fp;
   if (e.code === 'KeyR' && G.levelId === 'obby' && !e.repeat) { G.room?.send('respawn', {}); toast('Voltando ao último checkpoint', 1500); }
   if (G.levelId !== 'bedwars' && G.levelId !== 'skywars' && !G.shopOpen && /^Digit[1-4]$/.test(e.code) && !e.repeat) { G.room?.send('emote', { id: Number(e.code.slice(5)) - 1 }); sfx.click(); }
   if ((G.levelId === 'bedwars' || G.levelId === 'skywars') && /^Digit[1-5]$/.test(e.code)) { G.slot = Number(e.code.slice(5)) - 1; sfx.click(); }
-  if (G.levelId === 'stealpet') { const me = G.room?.state.players.get(G.room.sessionId); if (me && !e.repeat && ['KeyE', 'KeyQ', 'KeyL', 'KeyP'].includes(e.code)) SP.onKey(e.code, G.room, me); }
+  if (G.levelId === 'stealpet') { const me = G.room?.state.players.get(G.room.sessionId); if (me && !e.repeat && ['KeyE', 'KeyQ', 'KeyL', 'KeyP', 'KeyB'].includes(e.code)) SP.onKey(e.code, G.room, me); }
   else if (e.code === 'KeyE') { if (G.levelId === 'skywars') { const { dir, eye } = aim(), b = raycast(G.world, eye, dir, 5); if (b && G.world.get(b.x, b.y, b.z) === BL.CHEST) G.room?.send('openChest', { x: b.x, y: b.y, z: b.z }); } else if (G.shopOpen) closeShop(); else if (nearOwnShopNow()) openShop(); }
   if (e.key === 'Escape' && G.shopOpen) closeShop();
   G.keys[e.code] = true;

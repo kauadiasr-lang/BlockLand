@@ -784,6 +784,7 @@ export class StealPetRoom extends BaseRoom {
     this.onMessage('drop', (c) => this.drop(c));
     this.onMessage('sell', (c, m) => this.sell(c, m));
     this.onMessage('lock', (c) => this.lockBase(c));
+    this.onMessage('home', (c) => { const p = this.playerOf(c); if (!p || p.plot < 0 || p.holding || !this.rate(c.sessionId, 'home', 1500)) return; this.teleport(c.sessionId, this.spawnFor(p)); }); // B: volta para a própria base (não vale carregando um pet)
     this.onMessage('rebirth', (c) => this.rebirth(c));
     this.onMessage('factory', (c) => this.buyFactory(c));
     this.onMessage('sellCheap', (c) => this.sellCheap(c));
