@@ -411,7 +411,7 @@ function updateHud() {
   } else if (ob) {
     if (st.phase === 'playing' && me.cp > (G.lastCp ?? 0)) { banner(`Andar ${me.cp + 1}: ${G.meta.floors?.[me.cp]?.name || ''}`, 2200); sfx.coin(); }
     G.lastCp = st.phase === 'playing' ? me.cp : 0;
-    if (st.phase === 'playing') sub = `Andar ${me.cp + 1}/${G.meta.floors?.length || 8} · ${G.meta.floors?.[me.cp]?.name || ''}`;
+    if (st.phase === 'playing') { const fl = G.meta.floors || [], nx = fl[me.cp + 1]; sub = `Andar ${me.cp + 1}/${fl.length || 8} · ${fl[me.cp]?.name || ''}${nx ? ' → próximo: ' + nx.name : ' → chegada!'}`; }
     if (st.phase === 'waiting') txt = `Começa em ${Math.ceil(st.timer)}s`; else if (st.phase === 'playing') txt = fmt(st.timer); else txt = `Próxima rodada em ${Math.ceil(st.timer)}s`;
     if (me.finished) sub = 'Você terminou! Aguarde os outros';
     else if (st.phase !== 'playing') sub = (G.meta.floors || []).map((f) => f.name).join(' → ');
