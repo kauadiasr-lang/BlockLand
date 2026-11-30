@@ -22,7 +22,7 @@ defineTypes(Player, {
   cp: 'number', finished: 'boolean', finishTime: 'number', score: 'number',
   coins: 'number', plot: 'number', lockLeft: 'number', holding: 'string', income: 'number',
   gold: 'number', apples: 'number', tnt: 'number', finals: 'number', bedsBroken: 'number', shield: 'number',
-  rebirths: 'number', boost: 'number', cloak: 'number', stolenBy: 'string', quests: 'string', dex: 'string', stun: 'number', upg: 'number', luck: 'number', role: 'string', gun: 'number',
+  rebirths: 'number', boost: 'number', cloak: 'number', stolenBy: 'string', quests: 'string', dex: 'string', stun: 'number', upg: 'number', luck: 'number', role: 'string', gun: 'number', pick: 'number',
 });
 export class Trap extends Schema {}
 defineTypes(Trap, { x: 'number', z: 'number', owner: 'string' });
@@ -41,6 +41,7 @@ defineTypes(GameState, {
   players: { map: Player }, teams: { map: TeamState }, pets: { map: Pet }, offers: { map: Offer }, orbs: { map: Orb }, traps: { map: Trap },
   phase: 'string', timer: 'number', serverTime: 'number', winner: 'string', info: 'string', order: 'string',
   event: 'string', eventLeft: 'number', bwEvent: 'string', bwEventIn: 'number', crateOn: 'number', crateX: 'number', crateZ: 'number',
+  bossHp: 'number', bossMax: 'number', special: 'string', frenzy: 'number', // One Block: vida do chefe, bloco especial atual e tempo de frenesi
 });
 
 const TICK = 30;

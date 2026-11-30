@@ -55,6 +55,6 @@ export function initTouch({ G, act, openMenu, S }) {
     $('tbR').style.display = lv === 'obby' ? '' : 'none';
     $('tbPlace').style.display = lv === 'bedwars' || lv === 'skywars' || lv === 'oneblock' ? '' : 'none';
     $('tbAct').textContent = lv === 'oneblock' ? 'QUEBRAR' : lv === 'murder' ? 'USAR' : lv === 'stealpet' ? 'TACO' : 'ATACAR';
-    $('tbE').style.display = lv === 'hub' || lv === 'obby' || lv === 'oneblock' || lv === 'murder' ? 'none' : '';
+    $('tbE').style.display = lv === 'hub' || lv === 'obby' || lv === 'murder' ? 'none' : ''; $('tbE').textContent = lv === 'oneblock' ? 'PICARETA' : 'AÇÃO'; // no One Block o botão evolui a picareta
   }, 250);
 }

@@ -167,11 +167,17 @@ Vila murada com poço, praça, ruas em cruz e em anel e 8 casas mobiliadas. Cada
 - Reaproveita o combate, a TNT, os blocos de lã/obsidiana e o kill feed do Bedwars (sem camas, equipes ou loja). Você começa com 12 de lã para fazer ponte até os baús do centro.
 - Com 1 jogador, após 22s entram **robôs** (completam 6): abrem baús, fazem ponte de lã e caçam. `node tools/simsky.mjs` simula uma partida acelerada.
 
-## One Block (modo novo, cooperativo)
-Um **bloco mágico** no céu que se renova a cada quebra (clique esquerdo). Cada quebra rende 1 bloco do tipo que caiu; o clique direito coloca blocos para expandir a ilha (só dá para quebrar o bloco mágico e os blocos que você pôs). São **5 fases** pelo número de quebras da sala — Planície (até 40), Mina (90), Tesouros (145), Abismo (195) e Final (240) — e cada fase muda o que o bloco dá (de grama e madeira até diamante, esmeralda e obsidiana).
+## One Block (cooperativo): ilha que cresce, chefes, picareta e blocos especiais
+Um **bloco mágico** no céu que se renova a cada quebra (clique esquerdo). Cada quebra rende blocos do tipo que caiu; o clique direito coloca blocos para expandir a ilha (só dá para quebrar o bloco mágico e os blocos que você pôs; o cenário do mapa não quebra). São **5 fases** pelo número de quebras da sala: Planície (até 40), Mina (90), Tesouros (145), Abismo (195) e Final (240). Até 8 jogadores no mesmo bloco, com ranking de quebras na lateral. Cair no vazio custa 2 blocos e volta você à ilha.
+
+1. **Ilha que cresce e muda a cada fase.** A cada fase a ilha aumenta (raio 6, 8, 10, 12 e 15) e ganha cenário do bioma: árvores e flores na Planície; montes de minério, entradas de mina e postes de luz na Mina; pilares de ouro e vidro, árvores de flor e uma lagoa de gelo nos Tesouros; arcos e pilares de obsidiana com diamante e esmeralda no Abismo; torres de diamante e coroa dourada no Final. A ilha é a mesma para todos, inclusive para quem entra depois. O gerador está em `shared/oneblock.js` (função `islandBlocks`, determinística).
+2. **Chefe no fim de cada fase.** Ao completar as quebras da fase, o bloco vira um chefe (Guardião da Planície, Golem da Mina, Dragão do Tesouro, Senhor do Abismo e Rei do One Block) com barra de vida compartilhada, que cresce 30% por jogador extra. Cada quebra é um golpe. Derrotá-lo dá um **baú grande para todos** e abre a próxima fase; o chefe final é a vitória (+moedas), e o bloco recomeça do zero.
+3. **Picareta evolutiva.** Aperte **U** (ou **E**; no celular, o botão PICARETA) para gastar blocos e subir de nível: Madeira, Pedra (25 blocos), Ferro (60), Ouro (120) e Diamante (220). Cada nível rende mais blocos por quebra (1, 2, 3, 4, 6), causa mais dano no chefe e deixa a quebra mais rápida (o servidor confere o intervalo).
+4. **Blocos especiais e frenesi.** Às vezes o bloco que aparece é especial e ganha uma aura de luz: **dourado** (3 vezes os blocos e moedas), **surpresa** (baú grande) ou **frenesi** (por 15 s todos ganham e causam dano em dobro e quebram mais rápido).
+5. **Ambiente por fase.** O céu muda de cor a cada fase (azul, cinza, dourado, roxo e verde-água), há animais da fase passeando pela ilha (só visual), a barra de vida do chefe aparece no topo, a etiqueta do frenesi mostra o tempo e a lateral mostra o progresso até o chefe e o custo da próxima picareta.
+
 - **Tesouro** a cada 15 quebras: blocos extras, velocidade por 40s ou moedas para a loja de visual.
-- Até 8 jogadores no mesmo bloco; ranking de quebras na lateral. Cair no vazio custa 2 blocos e volta você à ilha.
-- Em 240 quebras: vitória (+moedas) e o bloco recomeça do zero.
+- Testes: `test/run.js` cobre o ritmo de quebra, o chefe (e a fase só mudar depois dele), a picareta, o dourado, a surpresa, o frenesi, a ilha que cresce (e ser inquebrável), a vitória e o recomeço.
 
 ## Hub com 6 portais
 Fileira do norte: Bedwars, Corrida Obby, Steal a Pet e Murder Mystery; fileira do sul (espelhada, voltada para o norte): **Skywars** e **One Block**. Os portais do sul funcionam igual aos do norte e aparecem no teste automático.

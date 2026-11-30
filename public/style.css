@@ -279,3 +279,13 @@ body.editing #adminChip { display: none; }
 #adminHud canvas { width: 38px; height: 38px; image-rendering: pixelated; border: 2px solid var(--ink); border-radius: 6px; } #adminHud b { display: block; color: #ffe27a; } #adminHud small { color: var(--muted); }
 body.palette #cross { display: none; } body.palette, body.palette canvas { cursor: default; }
 body.editing #hotbar, body.editing #help, body.editing #adminChip { display: none; }
+
+/* One Block: barra de vida do chefe e etiqueta do frenesi */
+#obBoss { position: absolute; top: 104px; left: 50%; transform: translateX(-50%); width: min(460px, 70vw); text-align: center; pointer-events: none; }
+#obBoss b { display: block; font-weight: 400; font-size: 22px; color: #ff6a7a; text-shadow: 0 2px 0 var(--ink); }
+#obBoss i { display: block; height: 18px; background: var(--ink2); border: 3px solid var(--ink); border-radius: 10px; overflow: hidden; box-shadow: 0 0 18px rgba(255,59,80,.55); }
+#obBoss u { display: block; height: 100%; width: 100%; background: linear-gradient(#ff7a8a, #e0283f); transition: width .18s ease-out; }
+#obBoss small { font-size: 13px; color: #fff; text-shadow: 0 1px 0 var(--ink); }
+#obFrenzy { position: absolute; top: 112px; right: 22px; padding: 4px 14px; text-align: center; background: var(--ink2); border: 4px solid #6cf0ff; border-radius: 12px; box-shadow: 0 0 22px #6cf0ff; animation: pulse 0.7s ease-in-out infinite; pointer-events: none; }
+#obFrenzy b { display: block; font-weight: 400; font-size: 20px; color: #6cf0ff; } #obFrenzy span { font-size: 15px; color: #fff; }
+body.touch #obBoss { top: 58px; transform: translateX(-50%) scale(.8); transform-origin: top center; } body.touch #obFrenzy { top: 62px; right: 70px; transform: scale(.75); transform-origin: top right; }
