@@ -306,3 +306,10 @@ Há teste automático no `npm run e2e` (frente ≠ costas e frente ≠ lateral n
 
 ## Steal a Pet: trancar a base pisando no botão
 A trava da base agora é um **botão vermelho no fundo de cada base** (lado oposto à entrada): pise nele para trancar. Vale o mesmo custo e a mesma recarga de antes; só dispara ao entrar no botão, então ficar parado em cima não repete. A tecla **L** e o botão TRANCAR do celular e do painel de pets foram removidos (clientes antigos que mandem `lock` são ignorados). O ladrão avisa para voltar à base e pisar no botão.
+
+## Steal a Pet: backup do progresso no navegador (contra o disco apagado do Render)
+No Render gratuito o disco se apaga a cada reinício ou deploy, e com ele o arquivo de progresso. Para reduzir esse dano, o servidor **assina** (HMAC) o save de cada jogador e o navegador guarda a cópia (`localStorage`, chave `spBackup`). Se o servidor não tem o save daquele jogador, ele aceita a cópia **somente se a assinatura bater**: ela é amarrada ao token do jogador, então não dá para forjar moedas, adulterar a cópia nem levar o progresso de outro jogador.
+
+- A chave de assinatura vem da variável de ambiente **`SAVE_SECRET`** (ou, se ela não existir, de `ADMIN_PASSWORD_HASH`). Defina uma delas no painel do Render para ligar o recurso; **sem nenhuma, o backup fica desligado** e tudo funciona como antes.
+- Limites: o backup está só no navegador daquele jogador (limpar os dados do site, trocar de navegador ou de aparelho perde a cópia) e vale para o Steal a Pet. Continua sendo melhor um disco persistente (`SAVE_FILE`).
+- Testes: `test/run.js` cobre cópia válida, adulterada, de outro token, assinatura falsa e recurso desligado.

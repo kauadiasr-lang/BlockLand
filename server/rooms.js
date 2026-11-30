@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import colyseus from 'colyseus';
 import { Schema, MapSchema, defineTypes } from '@colyseus/schema';
@@ -754,6 +755,17 @@ const flushSaves = () => {
 const writeSaves = () => { if (!saveTimer) saveTimer = setTimeout(flushSaves, 1500); };
 export const flushSavesNow = () => { if (saves) flushSaves(); };
 export const _testSetSave = (t, o) => { loadSaves()[t] = o; }; // só para testes
+// ---- backup do progresso no navegador (o disco do Render gratuito se apaga a cada reinício) ----
+// O servidor assina o save de cada jogador (HMAC amarrado ao token dele) e o cliente guarda a cópia. Se o servidor não tem o save,
+// aceita a cópia do cliente SE a assinatura bater: não dá para forjar moedas nem levar o progresso de outro jogador.
+// A chave vem de SAVE_SECRET (ou, na falta, de ADMIN_PASSWORD_HASH): variáveis de ambiente que sobrevivem a reinícios. Sem nenhuma, o backup fica desligado.
+const backupKey = () => { const s = process.env.SAVE_SECRET || process.env.ADMIN_PASSWORD_HASH; return s ? crypto.createHash('sha256').update('stealpet-backup:' + s).digest() : null; };
+const signBackup = (token, json) => { const k = backupKey(); return k ? crypto.createHmac('sha256', k).update(token + '|' + json).digest('hex') : null; };
+export const verifyBackup = (token, json, sig) => {
+  if (!backupKey() || typeof json !== 'string' || typeof sig !== 'string' || json.length > 30000) return false;
+  const exp = signBackup(token, json); return exp.length === sig.length && crypto.timingSafeEqual(Buffer.from(exp), Buffer.from(sig));
+};
+
 // Ranking histórico (placa na praça do Steal a Pet): renda por segundo de quem já jogou, a partir dos progressos salvos.
 export function topSaves(n = 8) {
   return Object.values(loadSaves()).map((s) => {
@@ -806,7 +818,7 @@ export class StealPetRoom extends BaseRoom {
     const used = new Set(); this.state.players.forEach((q) => { if (q !== p && q.plot >= 0) used.add(q.plot); });
     p.plot = [0, 1, 2, 3, 4, 5, 6, 7].find((i) => !used.has(i)) ?? 0;
     p.coins = SP.startCoins;
-    this.restore(client, p, cleanToken(options?.token));
+    this.restore(client, p, cleanToken(options?.token), options?.backup);
     // Modos de desenvolvimento (não usados em produção): DEV_COINS=<n> dá moedas; DEV_FILL=1 enche a base de pets.
     if (process.env.DEV_COINS) p.coins = Number(process.env.DEV_COINS);
     if (process.env.DEV_FILL) for (let i = 0; i < SP.baseSlots; i++) {
@@ -819,8 +831,9 @@ export class StealPetRoom extends BaseRoom {
     while (qs.length < 3) qs.push(this.newQuest(p, qs[qs.length - 1]?.k));
     this.setQuests(client.sessionId, qs);
   }
-  restore(client, p, token) {
+  restore(client, p, token, backup) {
     if (!token) return; this.tokens.set(client.sessionId, token);
+    if (!loadSaves()[token] && backup && verifyBackup(token, backup.json, backup.sig)) { try { const b = JSON.parse(backup.json); if (b && typeof b === 'object') { loadSaves()[token] = b; writeSaves(); console.log('[progresso] backup do navegador aceito (o servidor não tinha o save)'); } } catch { /* backup ilegível: ignora */ } }
     const s = loadSaves()[token]; if (!s) { this.tokenDay.set(client.sessionId, { day: Math.floor(Date.now() / 86400000), streak: 1 }); return; }
     p.upg = Math.min(SP.upgMax, Math.max(0, Math.floor(s.upg) || 0));
     if (Number.isFinite(s.pity)) (this.pity ||= new Map()).set(client.sessionId, Math.min(SP.pity, Math.max(0, Math.floor(s.pity))));
@@ -844,6 +857,7 @@ export class StealPetRoom extends BaseRoom {
     const pets = []; this.state.pets.forEach((pt) => { if (pt.owner === sid) pets.push({ type: pt.type, size: pt.size, mut: pt.mut, slot: pt.slot, fav: pt.fav ? 1 : 0 }); });
     pets.sort((a, b) => a.slot - b.slot);
     loadSaves()[token] = { name: p.name, coins: Math.floor(p.coins), rebirths: p.rebirths, upg: p.upg, pity: this.pity?.get(sid) || 0, dex: this.dexOf(p), day: this.tokenDay.get(sid)?.day, streak: this.tokenDay.get(sid)?.streak || 1, pets, quests: this.questMap.get(sid) || [], at: Date.now() }; writeSaves();
+    const c = this.clients.find((q) => q.sessionId === sid), json = JSON.stringify(loadSaves()[token]), sig = signBackup(token, json); if (c && sig) c.send('backup', { json, sig }); // cópia assinada para o navegador guardar
   }
   beforeLeave(client) { this.cancelTrade(client.sessionId, 'o outro jogador saiu'); this.snapshot(client.sessionId); this.tokens.delete(client.sessionId); this.tokenDay.delete(client.sessionId); this.questMap.delete(client.sessionId); }
   afterLeave() {

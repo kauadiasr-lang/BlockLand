@@ -240,7 +240,8 @@ async function connect(roomName) {
     if (!G.client) G.client = new Colyseus.Client(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`);
     if (G.room) { const old = G.room; G.room = null; try { await old.leave(); } catch { /* ok */ } }
     clearPlayers(); G.tOff = null;
-    const room = await G.client.joinOrCreate(roomName, { name: G.name, look, token: playerToken() });
+    let backup; try { const raw = localStorage.getItem('spBackup'); if (raw && raw.length < 40000) backup = JSON.parse(raw); } catch { /* sem backup */ }
+    const room = await G.client.joinOrCreate(roomName, { name: G.name, look, token: playerToken(), backup: roomName === 'stealpet' ? backup : undefined });
     G.room = room; G.retry = 0;
     G.mapEdits = new Map(); G.obbyOrder = room.state.order || ''; setupWorld(roomName);
     Admin.onJoin(room);

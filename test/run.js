@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import colyseus from 'colyseus';
 import transport from '@colyseus/ws-transport';
 import { createServer } from 'http';
-import { HubRoom, ObbyRoom, BedwarsRoom, StealPetRoom, Pet, topSaves, _testSetSave } from '../server/rooms.js';
+import { HubRoom, ObbyRoom, BedwarsRoom, StealPetRoom, Pet, topSaves, _testSetSave, verifyBackup } from '../server/rooms.js';
 import { MurderRoom } from '../server/murder.js';
 import { SkywarsRoom } from '../server/skywars.js';
 import { OneBlockRoom, PHASES } from '../server/oneblock.js';
@@ -673,6 +673,20 @@ try {
       { const tk = 'pitytoken0000000001'; _testSetSave(tk, { name: 'Pity', coins: 100, rebirths: 0, pets: [], dex: '', pity: 7, day: Math.floor(Date.now() / 86400000), streak: 1 }); const c = await client.joinOrCreate('stealpet', { name: 'Pity', token: tk }); await wait(400); assert.equal(rm.pity.get(c.sessionId), 7, 'pity restaurado do save'); await c.leave(); await wait(300); const { default: fs } = await import('node:fs'); await wait(1700); assert.equal(JSON.parse(fs.readFileSync(process.env.SAVE_FILE, 'utf8'))[tk].pity, 7, 'pity salvo ao sair'); }
       // persistência segura: arquivo corrompido não é sobrescrito sem cópia, e a gravação é atômica
       { const fs = (await import('node:fs')).default, f = process.env.SAVE_FILE; assert.ok(fs.existsSync(f), 'arquivo de progresso existe'); assert.ok(!fs.existsSync(f + '.tmp'), 'sem arquivo temporário sobrando'); JSON.parse(fs.readFileSync(f, 'utf8')); }
+      // backup assinado no navegador: o servidor perdeu o save (disco apagado) e o cliente devolve a cópia
+      { const tk = 'backuptoken00000001', tk2 = 'backuptoken00000002'; process.env.SAVE_SECRET = 'segredo-de-teste-do-backup';
+        _testSetSave(tk, { name: 'Bkp', coins: 777777, rebirths: 2, upg: 1, pity: 3, dex: '', pets: [{ type: 0, size: 0, mut: 0, slot: 0, fav: 0 }], day: Math.floor(Date.now() / 86400000), streak: 1, at: Date.now() });
+        let bk = null; const c1 = await client.joinOrCreate('stealpet', { name: 'Bkp', token: tk }); c1.onMessage('backup', (m) => { bk = m; }); await wait(300); rm.snapshot(c1.sessionId); await until(() => bk, 3000, 'servidor manda o backup assinado');
+        assert.ok(verifyBackup(tk, bk.json, bk.sig), 'assinatura válida para o próprio token'); assert.ok(!verifyBackup(tk2, bk.json, bk.sig), 'a cópia não vale para outro token');
+        assert.ok(!verifyBackup(tk, bk.json.replace('777777', '999999999'), bk.sig), 'cópia adulterada é recusada'); assert.ok(!verifyBackup(tk, bk.json, 'x'.repeat(64)), 'assinatura falsa é recusada');
+        await c1.leave(); await wait(200);
+        _testSetSave(tk, undefined); // o servidor "perdeu" o save
+        const c2 = await client.joinOrCreate('stealpet', { name: 'Bkp', token: tk, backup: bk }); await wait(600); const q2 = rm.state.players.get(c2.sessionId);
+        assert.ok(q2.coins >= 777777 && q2.rebirths === 2, 'backup assinado restaura moedas e renascimentos: ' + q2.coins + '/' + q2.rebirths); await c2.leave(); await wait(200);
+        _testSetSave(tk2, undefined); const c3 = await client.joinOrCreate('stealpet', { name: 'Ladrao', token: tk2, backup: bk }); await wait(600); assert.equal(rm.state.players.get(c3.sessionId).coins, 2000, 'backup de outro jogador é ignorado'); await c3.leave(); await wait(200);
+        _testSetSave(tk, undefined); const c4 = await client.joinOrCreate('stealpet', { name: 'Bkp', token: tk, backup: { json: bk.json.replace('777777', '999999999'), sig: bk.sig } }); await wait(600); assert.equal(rm.state.players.get(c4.sessionId).coins, 2000, 'backup adulterado é ignorado'); await c4.leave(); await wait(200);
+        delete process.env.SAVE_SECRET; _testSetSave(tk, undefined); const c5 = await client.joinOrCreate('stealpet', { name: 'Bkp', token: tk, backup: bk }); await wait(600); assert.equal(rm.state.players.get(c5.sessionId).coins, 2000, 'sem chave configurada o backup fica desligado'); await c5.leave(); await wait(200);
+        console.log('ok backup assinado do progresso no navegador'); }
       const top = topSaves(); assert.ok(top.some((e) => e.name === 'Salva' && e.income > 0), 'ranking histórico inclui quem tem progresso salvo'); assert.ok(top.every((e, i) => i === 0 || top[i - 1].income >= e.income), 'ranking ordenado');
       console.log('ok persistência do progresso e ranking histórico');
     }
