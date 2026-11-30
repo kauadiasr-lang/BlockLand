@@ -1159,7 +1159,7 @@ export class StealPetRoom extends BaseRoom {
     const cands = [...this.state.players.entries()].filter(([id, p]) => !this.thieves.has(id) && p.plot >= 0 && p.lockLeft <= 0 && !this.inOwnPlot(p) && p.income > 0
       && this.clients.some((c) => c.sessionId === id) && [...this.state.pets.values()].some((q) => q.owner === id && !q.holder));
     if (!cands.length) return false;
-    const [id, p] = cands[Math.floor(Math.random() * cands.length)], t = { left: 12, loss: Math.round(p.income * 15), gain: Math.round(p.income * 30) + 50 };
+    const [id, p] = cands[Math.floor(Math.random() * cands.length)], t = { left: 12, loss: Math.round(p.income * 15), gain: Math.round(p.income * 8) + 25 };
     this.thieves.set(id, t); this.clients.find((c) => c.sessionId === id)?.send('thief', { secs: t.left, loss: t.loss, gain: t.gain });
     return true;
   }
