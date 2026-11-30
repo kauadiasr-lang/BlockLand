@@ -109,6 +109,9 @@ export function createStealPet(ctx) {
     const label = labelSprite(`${nm}`, { size: 0.26, color: o.mut > 0 ? MUTATIONS[o.mut].color : r.color, depth: false }); label.position.y = 1.45 * sc + 0.45; obj.add(label);
     const price = labelSprite(`${fmt(o.price)} moedas`, { size: 0.26, color: '#ffe27a', depth: false }); price.position.y = 1.45 * sc + 0.12; obj.add(price);
     if (o.big) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.9 * sc + 0.3, 0.05, 8, 32), new THREE.MeshBasicMaterial({ color: 0xffe27a })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.05; obj.add(ring); const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.8, 18, 14, 1, true), new THREE.MeshBasicMaterial({ color: 0xffe27a, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false })); beam.position.y = 9; obj.add(beam); const tag = labelSprite('★ DIVINO ★', { size: 0.34, color: '#ffe27a', depth: false }); tag.position.y = 1.45 * sc + 0.85; obj.add(tag); }
+    const rar = PETS[o.type].rarity; // pets raros ganham aro na cor da raridade; míticos e secretos ganham também um feixe de luz (fácil de ver de longe)
+    if (rar >= 3 && !o.big) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.7 * sc + 0.25, 0.04, 8, 28), new THREE.MeshBasicMaterial({ color: r.color })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.05; obj.add(ring); }
+    if (rar >= 5) { const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 14, 12, 1, true), new THREE.MeshBasicMaterial({ color: r.color, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide })); beam.position.y = 7; obj.add(beam); }
     obj.visible = false; scene.add(obj); S.offers.set(id, { obj, model, o, label, price, sc });
   }
   const offerPos = (o, t) => { const q = beltPos(o.born, t); return [q.x, q.z]; };
