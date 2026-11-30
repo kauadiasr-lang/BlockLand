@@ -3,7 +3,8 @@ import path from 'node:path';
 import colyseus from 'colyseus';
 import { Schema, MapSchema, defineTypes } from '@colyseus/schema';
 import { B, isBed, bedColor } from '../shared/blocks.js';
-import { LEVELS, TEAMS, getBoxes } from '../shared/world.js';
+import { LEVELS, TEAMS, getBoxes, buildObby } from '../shared/world.js';
+import { DEFAULT_ORDER, shuffleOrder } from '../shared/obby.js';
 import { BELT, beltPos, FACTORY, factoryCost, REBIRTH, rebirthCost, BIOMES, PETS, RARITIES, SIZES, MUTATIONS, EVENTS, rollEgg, petIncome, petValue, stealTime } from '../shared/pets.js';
 import { advance, advanceFly, newBody, CFG, raycast } from '../shared/physics.js';
 import { MapEdits, validBlock } from './mapedits.js';
@@ -37,7 +38,7 @@ export class GameState extends Schema {
 }
 defineTypes(GameState, {
   players: { map: Player }, teams: { map: TeamState }, pets: { map: Pet }, offers: { map: Offer }, orbs: { map: Orb }, traps: { map: Trap },
-  phase: 'string', timer: 'number', serverTime: 'number', winner: 'string', info: 'string',
+  phase: 'string', timer: 'number', serverTime: 'number', winner: 'string', info: 'string', order: 'string',
   event: 'string', eventLeft: 'number', bwEvent: 'string', bwEventIn: 'number', crateOn: 'number', crateX: 'number', crateZ: 'number',
 });
 
@@ -130,7 +131,8 @@ export class BaseRoom extends Room {
   beforeLeave() {}
 
   // constrói o mapa do modo e aplica por cima as edições do administrador (vale para toda sala e todo recomeço de partida)
-  buildWorld() { const w = this.level.build(); MapEdits.apply(this.levelId, w); return w; }
+  baseWorld() { return this.level.build(); }
+  buildWorld() { const w = this.baseWorld(); MapEdits.apply(this.levelId, w); return w; }
   onDispose() { MapEdits.off('change', this.mapListener); }
 
   // alguém (qualquer sala do mesmo modo) editou o mapa: aplica aqui e avisa os jogadores desta sala
@@ -138,7 +140,7 @@ export class BaseRoom extends Room {
     if (ev.level !== this.levelId) return;
     if (ev.type === 'set') { for (let i = 0; i < ev.list.length; i += 4) this.world.set(ev.list[i], ev.list[i + 1], ev.list[i + 2], ev.list[i + 3]); this.broadcast('mb', { list: ev.list }); }
     else if (ev.type === 'reset') { // volta cada bloco editado ao valor do mapa original
-      const base = this.level.build(), list = [];
+      const base = this.baseWorld(), list = [];
       for (const k of ev.keys) { const [x, y, z] = k.split(',').map(Number); const id = base.get(x, y, z); this.world.set(x, y, z, id); list.push(x, y, z, id); }
       for (let i = 0; i < list.length; i += 3000) this.broadcast('mb', { list: list.slice(i, i + 3000), restore: true });
     }
@@ -258,7 +260,9 @@ const POINTS = [100, 70, 50, 35, 25, 15];
 export class ObbyRoom extends BaseRoom {
   levelId = 'obby';
   maxClients = 16;
-  onCreate(o) { super.onCreate(o); this.finishOrder = []; this.setPhase('waiting', WAIT); this.onMessage('respawn', (c) => { const p = this.state.players.get(c.sessionId); if (p && !p.finished && this.rate(c.sessionId, 'respawn', 1500)) this.teleport(c.sessionId, this.spawnFor(p)); }); }
+  order = DEFAULT_ORDER; // ordem dos andares desta rodada (o 1º é sempre o neutro; os outros mudam a cada rodada)
+  baseWorld() { return buildObby(this.order); }
+  onCreate(o) { super.onCreate(o); this.state.order = this.order.join(','); this.finishOrder = []; this.setPhase('waiting', WAIT); this.onMessage('respawn', (c) => { const p = this.state.players.get(c.sessionId); if (p && !p.finished && this.rate(c.sessionId, 'respawn', 1500)) this.teleport(c.sessionId, this.spawnFor(p)); }); }
   setPhase(phase, timer) { this.state.phase = phase; this.state.timer = timer; this.broadcast('phase', { phase }); }
   spawnFor(p) { return this.world.meta.cpSpawn[p?.cp || 0] || this.world.meta.spawn; }
   onVoid(id, p) { this.teleport(id, this.spawnFor(p)); }
@@ -302,8 +306,14 @@ export class ObbyRoom extends BaseRoom {
       }
     } else if (st.phase === 'ended') {
       st.timer = Math.max(0, st.timer - dt);
-      if (st.timer === 0) { this.resetRound(); this.setPhase('waiting', WAIT); }
+      if (st.timer === 0) { this.shuffleTower(); this.resetRound(); this.setPhase('waiting', WAIT); }
     }
+  }
+  // o tempo acabou: os andares são embaralhados para a próxima rodada (só o andar 1, neutro, não muda de lugar)
+  shuffleTower() {
+    this.order = shuffleOrder(); this.state.order = this.order.join(',');
+    this.world = this.buildWorld(); this.meta = this.world.meta;
+    this.broadcast('reset', { order: this.state.order });
   }
 }
 

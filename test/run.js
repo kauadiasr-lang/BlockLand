@@ -11,7 +11,8 @@ import { OneBlockRoom, PHASES } from '../server/oneblock.js';
 import { buildPetWorld } from '../shared/world.js';
 import { sanitizeLook, DEFAULT_LOOK, HAIR, HEAD_ITEMS } from '../shared/looks.js';
 import { BIOMES, PETS, MUTATIONS, EVENTS, rollEgg, petIncome, stealTime, BELT } from '../shared/pets.js';
-import { buildObby, buildHub, buildBedwars, OBBY_PLATFORMS, getBoxes, TEAMS } from '../shared/world.js';
+import { obbyLayout, DEFAULT_ORDER } from '../shared/obby.js';
+import { buildObby, buildHub, buildBedwars, getBoxes, TEAMS } from '../shared/world.js';
 import { B, isBed } from '../shared/blocks.js';
 import { stepPlayer, advance, newBody, raycast, MOVE, STATE, FLY, advanceFly, overlapsWorld } from '../shared/physics.js';
 import { makeHistory, record, decide, clearHistory, applyCorrection } from '../shared/reconcile.js';
@@ -25,7 +26,7 @@ const until = async (fn, ms = 20000, what = '') => { const t = Date.now(); while
 process.env.SAVE_FILE = '/tmp/claude-0/stealpet-test-saves.json'; try { (await import('node:fs')).unlinkSync(process.env.SAVE_FILE); } catch { /* sem arquivo */ }
 // ---------- 1. Física e raycast ----------
 {
-  const w = buildObby();
+  const w = { solid: (x, y) => y >= 0 && y < 10 && x < 3, get: () => 0 }; // piso plano que acaba em x=3
   const b = newBody({ x: 0.5, y: 14, z: 0.5 });
   for (let i = 0; i < 90; i++) stepPlayer(b, {}, 1 / 30, w);
   assert.ok(b.onGround && Math.abs(b.y - 10) < 0.01, 'pousa no spawn (y=10), y=' + b.y);
@@ -204,48 +205,15 @@ try {
   // ---------- 3. Obby completo (bot) ----------
   const obby = await join('obby', 'Bot');
   await until(() => obby.state.players.size === 1, 5000);
-  const om = buildObby().meta;
+  const om = buildObby().meta, L0 = obbyLayout(DEFAULT_ORDER);
+  assert.equal(obby.state.order, DEFAULT_ORDER.join(','), 'a sala informa a ordem dos andares');
   await until(() => obby.state.phase === 'playing', 20000, 'obby playing');
-  const cp1 = OBBY_PLATFORMS.findIndex((q) => q.cp === 1), route = OBBY_PLATFORMS.slice(0, cp1 + 1);
-  const boxOf = (r) => ({ minX: r.x0, maxX: r.x0 + r.w, minZ: r.z0, maxZ: r.z0 + r.d, top: r.top });
   const o = () => obby.state.players.get(obby.sessionId);
-  // estrutura: plataformas fixas consecutivas (sem móvel no meio) precisam ser alcançáveis pelo pulo
-  {
-    let ok = 0, prev = OBBY_PLATFORMS[0];
-    for (const q of OBBY_PLATFORMS.slice(1)) {
-      const between = om.moving.some((m) => m.z - m.d / 2 < prev.z0 + 0.01 && m.z + m.d / 2 > q.z0 + q.d - 0.01);
-      const gap = prev.z0 - (q.z0 + q.d), rise = q.top - prev.top;
-      if (!between) { assert.ok(gap <= 3.01 || q.block === B.COBBLE || prev.block === B.PAD || q.cp != null, `vão ${gap} grande demais na plataforma z0=${q.z0}`); assert.ok(rise <= 1.01 || prev.block === B.PAD, `degrau ${rise} alto demais z0=${q.z0}`); ok++; }
-      prev = q;
-    }
-    assert.ok(OBBY_PLATFORMS.filter((q) => q.cp != null).length === 6, '6 checkpoints'); assert.ok(OBBY_PLATFORMS.some((q) => q.finish));
-    console.log(`ok percurso do obby: ${OBBY_PLATFORMS.length} plataformas, ${om.moving.length} obstáculos móveis, ${ok} saltos verificados`);
-  }
-  // simulação de viabilidade: de cada parada para a seguinte, um jogador que corre e pula na borda precisa pousar
-  {
-    const w = buildObby(), stops = [
-      ...OBBY_PLATFORMS.map((q) => ({ kind: 'static', cx: q.x0 + q.w / 2, cz: q.z0 + q.d / 2, hw: q.w / 2, hd: q.d / 2, top: q.top, pad: q.block === B.PAD })),
-      ...om.moving.map((m, i) => (m.h ? null : { kind: m.axis === 'y' ? 'lift' : m.kind === 'blink' ? 'blink' : 'move', i, cx: m.x, cz: m.z, hw: m.w / 2, hd: m.d / 2, top: m.top })).filter(Boolean),
-    ].sort((a, b) => b.cz - a.cz);
-    const boxesAt = () => om.moving.map((m, i) => { const t = m.kind === 'blink' ? -(m.phase || 0) + 0.2 : -(m.phase || 0) / (m.speed || 1); return getBoxes(om, t)[i]; });
-    const boxes = boxesAt(); let bad = [], tested = 0;
-    for (let k = 0; k < stops.length - 1; k++) {
-      let a = stops[k], b = stops[k + 1]; if (a.kind === 'lift' || b.kind === 'lift' || a.pad) continue;
-      const via = b.pad ? b : null; if (via) { if (k + 2 >= stops.length) continue; b = stops[k + 2]; } // a → trampolim → b
-      const sx = Math.max(a.cx - a.hw + 0.4, Math.min(a.cx + a.hw - 0.4, (via || b).cx)), bd = newBody({ x: sx, y: a.top, z: a.cz - a.hd + 0.35 }); bd.onGround = true;
-      let landed = false, jumped = false;
-      for (let i = 0; i < 200 && !landed; i++) {
-        const goal = via && !bd.bounced ? via : b, dx = goal.cx - bd.x, dz = goal.cz - bd.z, d = Math.hypot(dx, dz) || 1;
-        stepPlayer(bd, { mx: dx / d, mz: dz / d, jump: !jumped }, 1 / 60, w, boxes); jumped = true;
-        if (via && bd.vy > 15) bd.bounced = true;
-        if (i > 8 && bd.onGround && Math.abs(bd.x - b.cx) < b.hw && Math.abs(bd.z - b.cz) < b.hd && Math.abs(bd.y - b.top) < 0.06) landed = true;
-      }
-      tested++; if (!landed) bad.push(`${a.kind}@${a.cz.toFixed(0)} -> ${via ? 'pad -> ' : ''}${b.kind}@${b.cz.toFixed(0)} (gap ${(a.cz - a.hd - b.cz - b.hd).toFixed(1)}, rise ${(b.top - a.top).toFixed(1)})`);
-    }
-    assert.equal(bad.length, 0, 'saltos impossíveis: ' + bad.join(' | '));
-    console.log(`ok viabilidade: ${tested} saltos do percurso simulados e todos alcançáveis`);
-  }
-  // bot caminha e pula a fase 1 inteira até o checkpoint 1
+  assert.equal(om.cps.length, 8, '8 andares = 8 checkpoints (a entrada conta como o primeiro)'); assert.ok(om.finish);
+  // rota do andar 1: da plataforma de entrada, pelas pedras, até o checkpoint 1 (as paradas já vêm em ordem de percurso)
+  const cpIdx = L0.stops.findIndex((q) => q.junction && q.j === 1), route = L0.stops.slice(0, cpIdx + 1);
+  assert.ok(route.every((q) => q.kind === 'static'), 'o andar neutro só tem pedras fixas');
+  const boxOf = (q) => ({ minX: q.cx - q.hw, maxX: q.cx + q.hw, minZ: q.cz - q.hd, maxZ: q.cz + q.hd, top: q.top });
   let ti = 1, lastLog = 0; const t1 = Date.now();
   while (o().cp < 1 && Date.now() - t1 < 60000) {
     const m = o(), boxes = route.map(boxOf);
@@ -265,37 +233,41 @@ try {
     await wait(33);
   }
   obby.send('input', { mx: 0, mz: 0, jump: false, ay: 0, ap: 0, ry: 0 });
-  assert.ok(o().cp >= 1, 'bot chega ao checkpoint 1 pulando plataformas');
-  console.log(`ok obby fase 1: bot andou e pulou até o checkpoint (cp=${o().cp})`);
+  assert.ok(o().cp >= 1, 'bot chega ao checkpoint 1 pulando as pedras do andar neutro');
+  console.log(`ok obby andar 1: bot andou e pulou até o checkpoint (cp=${o().cp})`);
   const orm = globalThis.__obby;
-  { const m1 = o(); orm.teleport(obby.sessionId, { x: 5.5, y: 12, z: m1.z - 20 }); await wait(200); obby.send('respawn', {}); await until(() => Math.hypot(o().x - om.cpSpawn[o().cp].x, o().z - om.cpSpawn[o().cp].z) < 1, 3000, 'R volta ao checkpoint'); console.log('ok recomeçar do checkpoint (R)'); }
-  // lava mata e devolve ao último checkpoint
+  { orm.teleport(obby.sessionId, { x: 5.5, y: 40, z: 0.5 }); await wait(200); obby.send('respawn', {}); await until(() => Math.hypot(o().x - om.cpSpawn[o().cp].x, o().z - om.cpSpawn[o().cp].z) < 1, 3000, 'R volta ao checkpoint'); console.log('ok recomeçar do checkpoint (R)'); }
+  // cair no vazio devolve ao último checkpoint
+  { orm.teleport(obby.sessionId, { x: 14.5, y: om.killY + 3, z: 14.5 }); await until(() => Math.hypot(o().x - om.cpSpawn[o().cp].x, o().z - om.cpSpawn[o().cp].z) < 1, 4000, 'queda volta ao checkpoint'); console.log('ok queda no vazio volta ao checkpoint'); }
+  // plataforma que pisca ignora colisão quando apagada
   {
-    const z = om.cps[2];  // plataforma do checkpoint 2 fica após o trecho de lava
-    const lz = OBBY_PLATFORMS.find((q) => q.stage === undefined && q.block === B.COBBLE) || OBBY_PLATFORMS[12];
-    let lava = null; for (let zz = lz.z0; zz > lz.z0 - 4 && !lava; zz--) for (let yy = 4; yy < 20 && !lava; yy++) if (orm.world.get(0, yy, zz) === B.LAVA) lava = [0, yy, zz];
-    assert.ok(lava, 'existe lava no percurso'); void z;
-    orm.teleport(obby.sessionId, { x: lava[0] + 0.5, y: lava[1] + 0.4, z: lava[2] + 0.5 }); await wait(300);
-    assert.ok(Math.hypot(o().x - (lava[0] + 0.5), o().z - (lava[2] + 0.5)) > 2, 'lava devolveu o jogador ao checkpoint');
-    console.log('ok lava mata e volta ao checkpoint');
-  }
-  // trampolim lança alto; plataforma que pisca ignora colisão quando apagada
-  {
-    const w = buildObby(), padP = OBBY_PLATFORMS.find((q) => q.block === B.PAD), bd = newBody({ x: padP.x0 + 1.5, y: padP.top + 2, z: padP.z0 + 1.5 });
-    let maxVy = 0; for (let i = 0; i < 60; i++) { stepPlayer(bd, {}, 1 / 30, w); maxVy = Math.max(maxVy, bd.vy); }
-    assert.ok(maxVy > 15, 'trampolim impulsiona forte: ' + maxVy.toFixed(1));
-    const bk = om.moving.findIndex((m) => m.kind === 'blink'), mb = om.moving[bk];
+    const w = buildObby(), bk = om.moving.findIndex((m) => m.kind === 'blink'), mb = om.moving[bk];
+    assert.ok(bk >= 0, 'há plataformas que piscam (Neon)');
     let tOn = null, tOff = null; for (let t = 0; t < 8; t += 0.05) { const bx = getBoxes(om, t)[bk]; if (!bx.off && tOn === null) tOn = t; if (bx.off && tOff === null) tOff = t; }
     assert.ok(tOn !== null && tOff !== null, 'plataforma liga e desliga');
     const on = getBoxes(om, tOn + 0.1), off = getBoxes(om, tOff + 0.05), p1 = newBody({ x: mb.x, y: mb.top + 0.5, z: mb.z }), p2 = newBody({ x: mb.x, y: mb.top + 0.5, z: mb.z });
     for (let i = 0; i < 20; i++) { stepPlayer(p1, {}, 1 / 60, w, on); stepPlayer(p2, {}, 1 / 60, w, off); }
     assert.ok(p1.onGround && Math.abs(p1.y - mb.top) < 0.01 && p2.y < mb.top - 0.5, 'liga: pisa; desligada: atravessa');
-    console.log('ok trampolim e plataformas que piscam');
+    console.log('ok plataformas que piscam');
   }
   // chegar ao final conta ponto e fim de rodada
   {
     const f = om.finish; orm.teleport(obby.sessionId, { x: (f.x0 + f.x1) / 2, y: f.top, z: (f.z0 + f.z1) / 2 }); await until(() => o().finished, 4000, 'chegada');
     assert.ok(o().score >= 100); console.log(`ok obby: chegada em ${o().finishTime.toFixed(1)}s, ${o().score} pts`);
+  }
+  // fim da rodada: os andares são embaralhados (o 1º continua o neutro) e o mundo é refeito
+  {
+    const got = []; obby.onMessage('reset', (m) => got.push(m));
+    await until(() => obby.state.phase === 'ended', 6000, 'rodada acabou');
+    const before = obby.state.order; let after = before;
+    for (let k = 0; k < 6 && after === before; k++) { orm.state.timer = 0.01; await until(() => obby.state.phase === 'waiting', 4000, 'nova rodada'); after = obby.state.order; if (after === before) await until(() => obby.state.phase === 'playing', 20000, 'rodada'), orm.setPhase('ended', 5); }
+    assert.notEqual(after, before, 'a ordem dos andares mudou na nova rodada');
+    assert.equal(after.split(',')[0], '0', 'o andar 1 (neutro) continua fixo');
+    assert.equal([...after.split(',')].sort().join(','), '0,1,2,3,4,5,6,7', 'todos os temas continuam presentes');
+    await until(() => got.length > 0, 3000, 'aviso de reset'); assert.equal(got.at(-1).order, after, 'o aviso de reset leva a nova ordem');
+    assert.deepEqual(orm.world.meta.order, after.split(',').map(Number), 'o mundo do servidor foi refeito com a nova ordem');
+    assert.equal(Math.round(o().y * 10) / 10, om.spawn.y, 'jogadores voltam à entrada');
+    console.log(`ok embaralhar: ${before} → ${after}`);
   }
   await obby.leave();
 

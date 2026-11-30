@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { LEVELS, TEAMS, getBoxes } from '/shared/world.js';
+import { parseOrder } from '/shared/obby.js';
 import { B } from '/shared/blocks.js';
 import { advance, advanceFly, newBody, raycast, rayBox, MOVE, overlapsWorld } from '/shared/physics.js';
 import { makeHistory, clearHistory, record, decide, applyCorrection } from '/shared/reconcile.js';
@@ -136,7 +137,7 @@ G.mapEdits = new Map(); // edições do administrador recebidas do servidor ("x,
 function setupWorld(levelId) {
   if (G.cm) G.cm.dispose();
   G.levelId = levelId; setTimeout(() => modeTips(levelId), 300);
-  G.world = LEVELS[levelId].build(); G.meta = G.world.meta;
+  G.world = LEVELS[levelId].build(levelId === 'obby' ? parseOrder(G.obbyOrder) : undefined); G.meta = G.world.meta;
   for (const [k, id] of G.mapEdits) { const [x, y, z] = k.split(',').map(Number); G.world.set(x, y, z, id); }
   G.cm = new ChunkManager(scene, G.world, blockMat); G.cm.buildAll();
   buildDecor();
@@ -160,7 +161,7 @@ function buildDecor() {
       if (b.kind === 'blink') { const ghost = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(b.w, 1, b.d)), new THREE.LineBasicMaterial({ color: b.color, transparent: true, opacity: 0.55 })); ghost.visible = false; add(ghost); mesh.userData.ghost = ghost; }
       if (b.h) { const stripe = new THREE.Mesh(new THREE.BoxGeometry(b.w + 0.02, 0.22, b.d + 0.02), new THREE.MeshBasicMaterial({ color: '#ffe27a' })); stripe.position.y = h * 0.25; mesh.add(stripe); }
     });
-    m.cps.forEach((c) => { if (c.cp > 0) { const l = labelSprite(`Checkpoint ${c.cp}`, { size: 1.1, color: '#9dffb8', depth: true }); l.position.set((c.x0 + c.x1) / 2, c.top + 3, (c.z0 + c.z1) / 2); add(l); } });
+    m.cps.forEach((c) => { if (c.cp > 0) { const fl = m.floors?.[c.cp]; const l = labelSprite(`Andar ${c.cp + 1}${fl ? ' · ' + fl.name : ''}`, { size: 1.1, color: fl?.color || '#9dffb8', depth: true }); l.position.set((c.x0 + c.x1) / 2, c.top + 3, (c.z0 + c.z1) / 2); add(l); } });
     const f = m.finish;
     const pole = new THREE.Mesh(new THREE.BoxGeometry(0.2, 5, 0.2), new THREE.MeshLambertMaterial({ color: '#eee' })); pole.position.set((f.x0 + f.x1) / 2, f.top + 2.5, (f.z0 + f.z1) / 2); add(pole);
     const flag = new THREE.Mesh(new THREE.BoxGeometry(2, 1.2, 0.08), new THREE.MeshLambertMaterial({ color: '#ff4a6a' })); flag.position.set((f.x0 + f.x1) / 2 + 1.1, f.top + 4.2, (f.z0 + f.z1) / 2); add(flag);
@@ -241,7 +242,7 @@ async function connect(roomName) {
     clearPlayers(); G.tOff = null;
     const room = await G.client.joinOrCreate(roomName, { name: G.name, look, token: playerToken() });
     G.room = room; G.retry = 0;
-    G.mapEdits = new Map(); setupWorld(roomName);
+    G.mapEdits = new Map(); G.obbyOrder = room.state.order || ''; setupWorld(roomName);
     Admin.onJoin(room);
     const sp = G.meta.spawn; G.body = newBody(sp); clearHistory(G.hist); G.face = 0; G.camY = null; G.jcSeen = G.jc; G.yaw = 0; G.pitch = 0;
     if (G.meta.block) { const bl = G.meta.block; G.yaw = Math.atan2(-(bl.x + 0.5 - sp.x), -(bl.z + 0.5 - sp.z)); G.pitch = -0.75; }
@@ -287,7 +288,7 @@ async function connect(roomName) {
     // edições do administrador: valem para todos os jogadores e já vêm aplicadas pelo servidor; aqui só guardo para refazer o mapa nos recomeços
     room.onMessage('mapEdits', (m) => { for (let i = 0; i < m.list.length; i += 4) { G.mapEdits.set(`${m.list[i]},${m.list[i + 1]},${m.list[i + 2]}`, m.list[i + 3]); G.world.set(m.list[i], m.list[i + 1], m.list[i + 2], m.list[i + 3]); } });
     room.onMessage('mb', (m) => { for (let i = 0; i < m.list.length; i += 4) { const k = `${m.list[i]},${m.list[i + 1]},${m.list[i + 2]}`; if (m.restore) G.mapEdits.delete(k); else G.mapEdits.set(k, m.list[i + 3]); G.world.set(m.list[i], m.list[i + 1], m.list[i + 2], m.list[i + 3]); } });
-    room.onMessage('reset', () => { if (G.levelId) { const lvl = G.levelId; setupWorld(lvl); } });
+    room.onMessage('reset', (r) => { if (G.levelId) { const lvl = G.levelId; if (r?.order) G.obbyOrder = r.order; setupWorld(lvl); if (lvl === 'obby') toast('Os andares foram embaralhados!', 2500); } });
     room.onMessage('kb', (m) => { if (G.body) { G.body.kx = m.kx; G.body.kz = m.kz; G.body.vy = m.vy; G.body.onGround = false; } });
     room.onMessage('burn', () => { sfx.hurt(); if (G.body) burst(G.body.x, G.body.y + 0.6, G.body.z, '#ff8a1c', 22, 6, 5, 0.9); });
     room.onMessage('hurt', (m) => { if (m.id === room.sessionId) sfx.hurt(); else sfx.hit(); if (m.id === room.sessionId) { $('damage').style.opacity = 1; setTimeout(() => ($('damage').style.opacity = 0), 160); } else G.others.get(m.id)?.userData.hurt(); });
@@ -408,12 +409,12 @@ function updateHud() {
     else if (st.phase === 'playing') { txt = fmt(st.timer); const ts = st.teams.get(me.team); sub = me.spectator ? 'Você está eliminado' : ts ? (ts.bed ? 'Sua cama está protegida ✔' : 'Sua cama foi destruída! ✖') : ''; }
     else txt = st.winner ? `Time ${TEAMS.find((t) => t.id === st.winner)?.name} venceu!` : 'Fim de jogo';
   } else if (ob) {
-    if (st.phase === 'playing' && me.cp > (G.lastCp ?? 0)) { banner(`Fase ${me.cp + 1}: ${['Campina', 'Vulcão', 'Piscadas', 'Barras', 'Torre', 'Final'][me.cp]}`, 2200); sfx.coin(); }
+    if (st.phase === 'playing' && me.cp > (G.lastCp ?? 0)) { banner(`Andar ${me.cp + 1}: ${G.meta.floors?.[me.cp]?.name || ''}`, 2200); sfx.coin(); }
     G.lastCp = st.phase === 'playing' ? me.cp : 0;
-    if (st.phase === 'playing') sub = `Fase ${me.cp + 1}/6 · ${['Campina', 'Vulcão', 'Piscadas', 'Barras', 'Torre', 'Final'][me.cp] || ''}`;
+    if (st.phase === 'playing') sub = `Andar ${me.cp + 1}/${G.meta.floors?.length || 8} · ${G.meta.floors?.[me.cp]?.name || ''}`;
     if (st.phase === 'waiting') txt = `Começa em ${Math.ceil(st.timer)}s`; else if (st.phase === 'playing') txt = fmt(st.timer); else txt = `Próxima rodada em ${Math.ceil(st.timer)}s`;
     if (me.finished) sub = 'Você terminou! Aguarde os outros';
-    else if (st.phase !== 'playing') sub = '6 fases: lava, piscadas, barras, torre';
+    else if (st.phase !== 'playing') sub = (G.meta.floors || []).map((f) => f.name).join(' → ');
   } else if (G.levelId === 'oneblock') {
     const TH = [40, 90, 145, 195, 240], NM = ['Planície', 'Mina', 'Tesouros', 'Abismo', 'Final'], n = st.timer, ph = Math.max(0, TH.findIndex((t) => n < t)), ph2 = ph < 0 ? 4 : ph;
     txt = st.phase === 'ended' ? 'Vitória!' : `Fase ${ph2 + 1}/5: ${NM[ph2]}`; sub = `Quebras ${n}/240 · Blocos ${me.wool} · clique no bloco mágico!`;
@@ -492,7 +493,7 @@ const MODES = [
   { id: 'oneblock', name: 'One Block', desc: 'Um bloco mágico, 5 fases: quebre, construa e sobreviva', bg: '#4aa84a', on: true, badge: 'NOVO' },
   { id: 'skywars', name: 'Skywars', desc: 'Abra baús, faça pontes e derrube todos no vazio · treino com robôs', bg: '#3fa0c8', on: true, badge: 'NOVO' },
   { id: 'murder', name: 'Murder Mystery', desc: 'Descubra o assassino antes que ele ache você · treino com robôs', bg: '#7a4bd6', on: true, badge: 'NOVO' },
-  { id: 'obby', name: 'Corrida Obby', desc: '6 fases: lava, trampolins, plataformas que piscam e barras', bg: '#3f7fd6', on: true, badge: 'UPDATE' },
+  { id: 'obby', name: 'Corrida Obby', desc: 'Torre de 8 andares com temas que mudam de lugar a cada rodada', bg: '#3f7fd6', on: true, badge: 'UPDATE' },
 ];
 async function renderCards(el, list) {
   let counts = {}; try { counts = await (await fetch('/api/modes')).json(); } catch { /* offline */ }
@@ -515,7 +516,7 @@ const customizer = createCustomizer({ $, toast: (t, ms) => toast(t, ms), getLook
 function toastMenu(t) { $('menuSub').textContent = t; }
 const HOWTO = {
   hub: { name: 'Hub', goal: 'Lobby social: ande até um portal para escolher o jogo.', tips: ['Colete as moedas douradas para comprar visuais na aba Visual', 'Teclas 1–4 fazem emotes (acenar, dançar, comemorar, coração)', 'Enter abre o chat; o que você escreve aparece sobre o seu personagem'] },
-  obby: { name: 'Corrida Obby', goal: 'Chegue ao final das 6 fases antes dos outros.', tips: ['Lava mata e volta ao último checkpoint (R volta manualmente); trampolins lançam alto', 'Plataformas azuis piscam: espere a vez delas; barras vermelhas: pule por cima', 'Os elevadores da Torre sobem e descem: pule na hora certa'] },
+  obby: { name: 'Corrida Obby', goal: 'Suba os 8 andares até a chegada antes dos outros. Os andares (menos o 1º) são embaralhados a cada rodada.', tips: ['Cair no vazio volta ao último checkpoint (R volta manualmente)', 'Cada andar tem um tema: plataformas que piscam (Neon), que deslizam (Engrenagens) e mais', 'Quando o tempo acaba, os andares (menos o 1º) trocam de lugar para a próxima rodada'] },
   bedwars: { name: 'Bedwars', goal: 'Proteja a sua cama e destrua as dos outros times. Sem cama, quem morre não volta.', tips: ['Fique no gerador da sua casa para juntar ferro e ouro; E perto do lojista abre a loja', 'Esmeraldas (ilha central) compram itens fortes; diamantes (ilhas das diagonais) pagam as melhorias do time', 'Botão direito coloca o item da hotbar (teclas 1–5): lã, obsidiana, TNT, maçã'] },
   skywars: { name: 'Skywars', goal: 'Último vivo vence. Abra baús, faça pontes de lã e derrube os outros no vazio.', tips: ['E olhando para um baú abre; os do centro têm itens melhores', 'Você começa com 12 de lã: use para fazer ponte até as outras ilhas', 'Os baús são reabastecidos aos 2:30, 5:00 e 7:30'] },
   murder: { name: 'Murder Mystery', goal: 'Descubra quem é o assassino. Há 1 assassino, 1 detetive e inocentes.', tips: ['Assassino: clique para esfaquear de perto. Detetive/quem tem pistola: clique para atirar', 'Cuidado: atirar num inocente mata você também', 'Inocentes: junte 10 moedas para ganhar uma pistola; se o detetive morrer, pegue a pistola do chão'] },

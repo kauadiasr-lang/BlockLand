@@ -34,7 +34,7 @@ export class Brain {
   // A casa (13x13) é inquebrável e só tem a porta da frente (virada para o centro do mapa). Devolve um ponto intermediário quando o
   // caminho reto bateria na casa: sair pela porta, entrar pela porta ou contornar pela borda da ilha. null = pode ir reto.
   houseDetour(p, tx, tz) {
-    for (const t of this.room.meta.teams) {
+    for (const t of (this.room.meta.teams || [])) {
       const ox = Math.sign(t.cx), oz = Math.sign(t.cz);
       if (Math.hypot(p.x - t.cx, p.z - t.cz) > 12 || Math.abs(p.y - t.gen.y) > 3.5) continue;
       const rel = (x, z) => (oz !== 0 ? [(z - t.cz) * oz, x - t.cx] : [(x - t.cx) * ox, z - t.cz]);   // [para fora, lateral]
@@ -52,7 +52,7 @@ export class Brain {
   }
 
   // blocos do escudo de lã do PRÓPRIO time: nunca quebrar
-  ownShield(p) { if (!this.shieldKeys) { const mt = this.room.meta.teams.find((t) => t.id === p.team); this.shieldKeys = new Set((mt?.shield || []).map(([x, y, z]) => `${x},${y},${z}`)); } return this.shieldKeys; }
+  ownShield(p) { if (!this.shieldKeys) { const mt = (this.room.meta.teams || []).find((t) => t.id === p.team); this.shieldKeys = new Set((mt?.shield || []).map(([x, y, z]) => `${x},${y},${z}`)); } return this.shieldKeys; }
 
   // anda até (tx,tz); quebra paredes postas, sobe degraus de 1 bloco e (se permitido) faz ponte com lã sobre o vazio
   go(p, b, inp, tx, tz, bridge) {

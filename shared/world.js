@@ -1,4 +1,5 @@
 import { B, BLOCKS } from './blocks.js';
+import { paintObby, TOWER, DEFAULT_ORDER, OBBY_TIME } from './obby.js';
 
 // Mundo de blocos com limites fixos (Uint8Array). Os mapas são gerados de forma
 // determinística no servidor e no cliente; só as edições (blocos postos/quebrados) trafegam.
@@ -190,72 +191,13 @@ export function buildHub() {
 }
 
 // ---------- OBBY ----------
-// Percurso em 6 fases (Campina, Vulcão, Piscadas, Barras, Torre, Final) com plataformas fixas, móveis, verticais,
-// que piscam, barras varredoras, trampolins e lava. Gerado por código; cliente e servidor calculam o mesmo.
-export const OBBY_STAGES = ['Campina', 'Vulcão', 'Piscadas', 'Barras', 'Torre', 'Final'];
-const pf = (cx, top, z0, w, d, block = B.STONE, extra = {}) => ({ x0: cx - Math.floor(w / 2), z0, w, d, top, block, ...extra });
-function obbyCourse() {
-  const P = [], M = [], lavaZones = [];
-  const cols = [B.WOOL_BLUE, B.WOOL_RED, B.WOOL_YELLOW, B.WOOL_GREEN, B.WOOL_ORANGE, B.WOOL_PURPLE];
-  let far = -3, top = 10, stageTop = [10];
-  P.push(pf(0, 10, -3, 7, 7, B.GRASS, { cp: 0, stage: 0 }));
-  const add = (cx, dTop, gap, w, d, block, extra = {}) => { top += dTop; const z0 = far - gap - d; const p = pf(cx, top, z0, w, d, block, extra); P.push(p); far = z0; return p; };
-  const mover = (cx, dTop, gap, w, d, opt) => { top += dTop; const z0 = far - gap - d; M.push({ x: cx, z: z0 + d / 2, w, d, top, color: '#ff9d3c', ...opt }); far = z0; };
-  const stageStart = () => ({ z1: far, minTop: top });
-  const endStage = (st, i) => { lavaZones.push({ z0: far - 1, z1: st.z1 + 1, y: st.minTop - 3 }); void i; };
-  let st;
-  // 1. Campina: degraus de lã em ziguezague e uma trave
-  [0, 2, -2, 1, -1, 2, -2, 0].forEach((x, i) => add(x, i % 3 === 2 ? 1 : 0, 2 + (i % 2), 3, 3, cols[i % 6]));
-  add(0, 0, 2, 1, 9, B.PLANKS); add(0, 1, 2, 7, 7, B.CHECKPOINT, { cp: 1, stage: 1 });
-  // 2. Vulcão: sobre a lava, degraus pequenos, plataforma móvel e trampolim
-  st = stageStart();
-  [0, -1, 1, 0].forEach((x, i) => add(x, i === 1 ? 1 : 0, 3, 2, 2, B.STONE_BRICK));
-  mover(0, 0, 2, 3, 3, { axis: 'x', amp: 3, speed: 1.1 }); add(0, 0, 2, 3, 3, B.COBBLE);
-  add(0, 0, 2, 3, 3, B.PAD); add(0, 2, 6, 3, 3, B.COBBLE);
-  [1, -1, 0].forEach((x, i) => add(x, i === 0 ? 1 : 0, 3, 2, 2, B.STONE_BRICK));
-  add(0, 0, 2, 7, 7, B.CHECKPOINT, { cp: 2, stage: 2 }); endStage(st);
-  // 3. Piscadas: plataformas que somem e voltam
-  st = stageStart();
-  for (let i = 0; i < 6; i++) { top += i === 3 ? 1 : 0; const z0 = far - 2 - 3; M.push({ kind: 'blink', x: [0, 2, -2, 1, -1, 0][i], z: z0 + 1.5, w: 3, d: 3, top, color: '#5be7ff', period: 4, on: 2.8, phase: i * 1.1 }); far = z0; }
-  add(0, 0, 2, 7, 7, B.CHECKPOINT, { cp: 3, stage: 3 }); endStage(st);
-  // 4. Barras: ponte estreita com barras que varrem de lado a lado (pule por cima)
-  st = stageStart();
-  const bridge = add(0, 0, 2, 3, 30, B.PLANKS);
-  [[0.7, 1.7, 0], [0.5, 2.1, 1.7], [0.3, 1.9, 3.3], [0.1, 2.4, 0.9]].forEach(([f, sp, ph]) => M.push({ x: 0, z: bridge.z0 + bridge.d * (0.12 + f * 0.8) - 0.5, w: 2.4, d: 1, h: 1.1, top: top + 1.1, axis: 'x', amp: 3.1, speed: sp, phase: ph, color: '#e0334a' }));
-  add(0, 0, 2, 7, 7, B.CHECKPOINT, { cp: 4, stage: 4 }); endStage(st);
-  // 5. Torre: elevadores e degraus de gelo subindo
-  st = stageStart(); const base = top;
-  M.push({ x: 0, z: far - 2 - 1.5, w: 3, d: 3, top: base + 3.5, axis: 'y', amp: 3.5, speed: 0.8, color: '#b9e8ff' }); far = far - 2 - 3;
-  top = base + 7; add(0, 0, 2, 3, 3, B.ICE);
-  [2, -2, 2, -2, 0].forEach((x, i) => add(x, 1, 2, 2, 2, B.ICE));
-  M.push({ x: 0, z: far - 2 - 1.5, w: 3, d: 3, top: top + 3, axis: 'y', amp: 3, speed: 0.95, phase: 2, color: '#b9e8ff' }); far = far - 2 - 3; top += 6;
-  add(0, 0, 2, 7, 7, B.CHECKPOINT, { cp: 5, stage: 5 }); endStage(st);
-  // 6. Final: trave com barra, trampolim, piscadas e a chegada
-  st = stageStart();
-  const beam = add(0, 0, 2, 1, 11, B.PLANKS); M.push({ x: 0, z: beam.z0 + 5, w: 2.2, d: 1, h: 1.1, top: top + 1.1, axis: 'x', amp: 2.4, speed: 2.2, color: '#e0334a' });
-  add(0, 0, 2, 3, 3, B.PAD); add(0, 2, 5, 3, 3, B.COBBLE);
-  for (let i = 0; i < 4; i++) { const z0 = far - 3 - 2; M.push({ kind: 'blink', x: [1, -1, 1, 0][i], z: z0 + 1, w: 2, d: 2, top: top + (i === 1 ? 1 : 0), color: '#ff7ad6', period: 3.4, on: 2.3, phase: i * 0.9 }); far = z0; if (i === 1) top += 1; }
-  add(0, 0, 2, 7, 7, B.FINISH, { finish: true }); endStage(st);
-  return { P, M, lavaZones };
-}
-const COURSE = obbyCourse();
-export const OBBY_PLATFORMS = COURSE.P;
-export const OBBY_MOVING = COURSE.M;
-
-export function buildObby() {
-  const minZ = Math.min(...COURSE.P.map((p) => p.z0)) - 8;
-  const w = new World([-20, 0, minZ], [40, 72, 16 - minZ]);
-  COURSE.P.forEach((p) => {
-    const thick = p.w >= 5 ? 2 : 1;
-    for (let k = 0; k < thick; k++) w.fill(p.x0, p.top - 1 - k, p.z0, p.x0 + p.w - 1, p.top - 1 - k, p.z0 + p.d - 1, k === 0 ? p.block : (p.block === B.PAD ? B.STONE : B.STONE));
-  });
-  COURSE.lavaZones.forEach((l) => { for (let y = Math.max(1, l.y - 3); y <= l.y; y++) w.fill(-12, y, l.z0, 12, y, l.z1, B.LAVA); });
-  const cps = OBBY_PLATFORMS.filter((p) => p.cp != null).map((p) => ({ cp: p.cp, stage: p.stage, x0: p.x0, x1: p.x0 + p.w, z0: p.z0, z1: p.z0 + p.d, top: p.top }));
-  const f = OBBY_PLATFORMS.find((p) => p.finish);
+// Torre temática de 8 andares (ver shared/obby.js): o andar 1 é fixo e os outros 7 são embaralhados a cada rodada; `order` = ordem dos temas.
+export function buildObby(order = DEFAULT_ORDER) {
+  const w = new World([-16, 0, -16], [32, 128, 32]);
+  const L = paintObby(w, order), c0 = L.cps[0];
   w.meta = {
-    spawn: { x: 0.5, y: 10, z: 0.5 }, killY: -4, cps, moving: OBBY_MOVING,
-    finish: { x0: f.x0, x1: f.x0 + f.w, z0: f.z0, z1: f.z0 + f.d, top: f.top },
-    cpSpawn: cps.map((c) => ({ x: (c.x0 + c.x1) / 2, y: c.top, z: (c.z0 + c.z1) / 2 })),
+    spawn: { x: c0.x0 + (c0.x1 - c0.x0) / 2, y: c0.top, z: c0.z0 + (c0.z1 - c0.z0) / 2 }, killY: 3, cps: L.cps, moving: L.M, finish: L.finish,
+    cpSpawn: L.cps.map((c) => ({ x: (c.x0 + c.x1) / 2, y: c.top, z: (c.z0 + c.z1) / 2 })), order: L.order, floors: L.floors, tower: TOWER,
   };
   return w;
 }
@@ -556,7 +498,7 @@ export function buildOneBlock() {
 
 export const LEVELS = {
   hub: { id: 'hub', name: 'Hub', build: buildHub },
-  obby: { id: 'obby', name: 'Corrida Obby', build: buildObby, timeLimit: 420 },
+  obby: { id: 'obby', name: 'Corrida Obby', build: buildObby, timeLimit: OBBY_TIME },
   bedwars: { id: 'bedwars', name: 'Bedwars', build: buildBedwars, timeLimit: 600 },
   stealpet: { id: 'stealpet', name: 'Steal a Pet', build: buildPetWorld },
   murder: { id: 'murder', name: 'Murder Mystery', build: buildMurder, timeLimit: 210 },

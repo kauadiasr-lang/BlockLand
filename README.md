@@ -30,7 +30,7 @@ npm test        # física, hub/portal, obby completo (bot) e Bedwars com 2 jogad
 - **Steal a Pet:** 8 bases por sala, bancas de ovos de 11 biomas na praça, 83 pets em 7 raridades (tamanhos e mutações aleatórios),
   renda passiva por segundo, roubo segurando **E** (o tempo cresce com a raridade), taco para derrubar o ladrão, trava de base
   (45 s), venda de pets e painel **P**. Coleção completa em `/pets.html` (visualizador 3D de cada pet).
-- **Corrida Obby:** percurso de blocos com plataforma móvel, 2 checkpoints e ranking com pontos.
+- **Corrida Obby:** torre de 8 andares temáticos que se embaralham a cada rodada, checkpoints e ranking com pontos.
 - **Menu:** Jogar / Modos (cards com selos e jogadores online) / Loja de skins (moedas ganhas jogando) / Config.
 
 ## Controles
@@ -115,8 +115,8 @@ avatar 3D em `public/dioramas.js`). A fonte "Lilita One" é carregada do Google 
 - **Economia rebalanceada**: antes o ovo se pagava em ~5s e vender dava 10× o preço (dinheiro infinito). Agora o preço do ovo = renda média esperada do bioma × tempo de retorno (1:30 no primeiro bioma até ~13:00 no último), vender devolve cerca de metade do preço médio, e o jogador começa com 2000 moedas.
 - **Cenário**: pilares e lampiões nas bases, flores, mato, árvores, lagoinhas e bancos na ilha; sons para chocar, roubar, guardar, vender e trancar.
 
-## Obby (refeito)
-Percurso em 6 fases: **Campina** (degraus de lã e trave), **Vulcão** (lava, plataforma móvel, trampolim), **Piscadas** (plataformas que somem e voltam; o contorno mostra onde elas estão), **Barras** (ponte estreita com barras varredoras: pule por cima), **Torre** (elevadores e degraus de gelo) e **Final** (trave com barra, trampolim e piscadas). Lava mata e volta ao último checkpoint; trampolins lançam forte. Os testes simulam todos os saltos (incluindo trampolins) para garantir que o percurso é completável.
+## Obby (torre temática, estilo Tower of Hell)
+Uma torre de **8 andares**, cada um com seu tema: **Entrada** (neutro, sempre o 1º), **Campina**, **Vulcão**, **Gelo**, **Neon** (plataformas que piscam), **Deserto**, **Céu** e **Engrenagens** (plataformas que deslizam). Cada andar tem a mesma interface (entra por um checkpoint, sai por outro, na mesma posição e altura), então **qualquer tema liga a qualquer outro, em qualquer ordem**. Quando o tempo da rodada acaba, os andares 2 a 8 são **embaralhados** para a próxima rodada (o servidor refaz o mundo e avisa os jogadores). O código está em `shared/obby.js` (temas, caminhos e geração); `test/obby-tower.mjs` simula **todos os saltos** em várias ordens (física real) e confere que nenhuma pedra bate na cabeça de quem pula.
 
 ## Hub (mais vivo)
 - **Moedas coletáveis**: 28 orbes giratórios espalhados pelo Hub (anel da praça, estrada, lago e colinas); as douradas valem 25. Coletar rende moedas para a loja de visual e o orbe volta depois de 50s (120s o dourado).
