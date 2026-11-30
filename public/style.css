@@ -197,7 +197,7 @@ body.touch #help { display: none; } body.touch #hotbar, body.touch #shop, body.t
 .tb.on { background: var(--orange); transform: scale(.95); } .tb.big { height: 74px; min-width: 96px; font-size: 18px; }
 #tbMenu { right: 12px; top: 12px; min-width: 56px; } #tbJump { right: 20px; bottom: 90px; } #tbAct { right: 130px; bottom: 28px; background: rgba(140,40,50,.8); } #tbPlace { right: 22px; bottom: 176px; } #tbE { right: 140px; bottom: 120px; }
 #tbEmote { left: 12px; top: 12px; } #tbCam { left: 110px; top: 12px; } .tb.sm { height: 44px; min-width: 64px; font-size: 13px; }
-#tbQ, #tbP, #tbL { display: none; } #touch.lv-sp #tbQ, #touch.lv-sp #tbP, #touch.lv-sp #tbL { display: block; } #tbP { left: 12px; top: 64px; } #tbQ { left: 86px; top: 64px; } #tbL { left: 160px; top: 64px; }
+#tbQ, #tbP, #tbL, #tbB { display: none; } #touch.lv-sp #tbQ, #touch.lv-sp #tbP, #touch.lv-sp #tbL, #touch.lv-sp #tbB { display: block; } #tbB { left: 254px; top: 64px; } #tbP { left: 12px; top: 64px; } #tbQ { left: 86px; top: 64px; } #tbL { left: 160px; top: 64px; }
 body.touch #hotbar { bottom: 6px; } body.touch .slot { width: 52px; height: 52px; }
 @media (max-height: 460px) { #joyBase { bottom: 10%; width: 120px; height: 120px; } .tb.big { height: 62px; min-width: 84px; } #tbJump { bottom: 76px; } #tbAct { right: 118px; bottom: 16px; } #tbPlace { bottom: 150px; } #tbE { right: 124px; bottom: 100px; } }
 body.touch #menu { overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; }

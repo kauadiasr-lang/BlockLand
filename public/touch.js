@@ -9,7 +9,7 @@ export function initTouch({ G, act, openMenu, S }) {
   root.innerHTML = `<div id="joyBase"><div id="joyThumb"></div></div>
     <button class="tb" id="tbMenu">☰</button>
     <button class="tb big" id="tbJump">PULAR</button><button class="tb big" id="tbAct">ATACAR</button><button class="tb" id="tbPlace">COLOCAR</button><button class="tb" id="tbE">AÇÃO</button>
-    <button class="tb sm" id="tbEmote">EMOTE</button><button class="tb sm sp" id="tbQ">SOLTAR</button><button class="tb sm sp" id="tbP">PETS</button><button class="tb sm sp" id="tbL">TRANCAR</button><button class="tb sm" id="tbCam">CÂMERA</button><button class="tb sm" id="tbR">VOLTAR</button>`;
+    <button class="tb sm" id="tbEmote">EMOTE</button><button class="tb sm sp" id="tbQ">SOLTAR</button><button class="tb sm sp" id="tbP">PETS</button><button class="tb sm sp" id="tbL">TRANCAR</button><button class="tb sm sp" id="tbB">BASE</button><button class="tb sm" id="tbCam">CÂMERA</button><button class="tb sm" id="tbR">VOLTAR</button>`;
   document.body.append(root);
   const rot = document.createElement('div'); rot.id = 'rotate'; rot.innerHTML = '<b>Gire o celular</b><span>O jogo funciona melhor na horizontal</span>'; document.body.append(rot);
   const $ = (id) => root.querySelector('#' + id);
@@ -20,7 +20,7 @@ export function initTouch({ G, act, openMenu, S }) {
   hold($('tbAct'), () => { G.mouse[0] = true; act(0, true); }, () => { G.mouse[0] = false; });
   hold($('tbPlace'), () => { G.mouse[2] = true; act(2, true); }, () => { G.mouse[2] = false; });
   hold($('tbE'), () => { press('KeyE'); G.keys.KeyE = true; }, () => { G.keys.KeyE = false; });
-  hold($('tbQ'), () => press('KeyQ')); hold($('tbP'), () => press('KeyP')); hold($('tbL'), () => press('KeyL')); hold($('tbCam'), () => press('KeyV')); hold($('tbR'), () => press('KeyR'));
+  hold($('tbQ'), () => press('KeyQ')); hold($('tbP'), () => press('KeyP')); hold($('tbL'), () => press('KeyL')); hold($('tbB'), () => press('KeyB')); hold($('tbCam'), () => press('KeyV')); hold($('tbR'), () => press('KeyR'));
   let em = 0; hold($('tbEmote'), () => { press('Digit' + ((em++ % 4) + 1)); });
   hold($('tbMenu'), () => openMenu());
   // joystick + olhar
