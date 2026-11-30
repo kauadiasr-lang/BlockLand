@@ -154,7 +154,7 @@ export function createStealPet(ctx) {
     room.onMessage('tradeState', (m) => { S.trade = m; openTrade(room); });
     room.onMessage('tradeEnd', (m) => { toast(`Troca encerrada: ${m.why}`, 3200); closeTrade(); });
     room.onMessage('tradeDone', () => { banner('Troca concluída!', 2200); sfx.win(); closeTrade(); });
-    room.onMessage('thief', (m) => { banner('👻 Ladrão na sua base!', 2600); toast(`Volte para a base (B) ou tranque (L) em ${m.secs}s, senão perde ${fmt(m.loss)} moedas`, 6000); sfx.event(); });
+    room.onMessage('thief', (m) => { banner('👻 Ladrão na sua base!', 2600); toast(`Volte para a base (B) ou tranque (L) em ${m.secs}s, senão perde ${fmt(m.loss)} moedas`, m.secs * 1000); sfx.event(); });
     room.onMessage('thiefEnd', (m) => { if (m.won) { toast(`Você espantou o ladrão! +${fmt(m.gain)} moedas`, 3500); sfx.win(); } else { toast(`O ladrão fugiu com ${fmt(m.loss)} moedas`, 3500); } });
     room.onMessage('rareOffer', (m) => { banner(`${m.rarity >= 6 ? '★ SECRETO' : 'Mítico'} na esteira: ${m.name}`, 2800); toast(`Custa ${fmt(m.price)} moedas — corra!`, 4500); sfx.event(); });
     room.onMessage('divine', (m) => { banner(`★ Oferta DIVINA: ${m.name} ★`, 3600); toast(`Na esteira por ${fmt(m.price)} moedas — corra!`, 6000); sfx.event(); setTimeout(() => sfx.win(), 500); });
