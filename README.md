@@ -301,3 +301,4 @@ Há teste automático no `npm run e2e` (frente ≠ costas e frente ≠ lateral n
 - Pet **Mítico** ou **Secreto** na esteira é anunciado no chat e com banner e som para todos da sala; ganha um feixe de luz na cor da raridade. Pets a partir de Épico ganham um aro na cor da raridade.
 - O preço de cada pet fica dourado se você pode pagar e vermelho se faltam moedas.
 - O pet nasce crescendo no portal de entrada e encolhe ao chegar ao portal de saída.
+- **Tecla B** (botão BASE no celular) volta à própria base, a cada 1,5 s no máximo e nunca carregando um pet. Quem carrega um pet roubado anda a 85% da velocidade (servidor e cliente calculam igual).
