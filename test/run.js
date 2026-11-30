@@ -613,6 +613,15 @@ try {
       await until(() => rm.state.offers.size >= 0, 100);
       // carregando um pet roubado a velocidade cai para 85%
       { const me = rm.state.players.get(P1.sessionId); me.holding = '1'; await wait(250); assert.equal(rm.bodies.get(P1.sessionId).spd, 0.85, 'carregando pet: 85% da velocidade'); me.holding = ''; await wait(250); assert.equal(rm.bodies.get(P1.sessionId).spd, 1, 'sem pet: velocidade normal'); }
+      // ladrão: longe da base destrancada ele aparece; voltar espanta (bônus), ficar longe custa moedas (nunca o pet)
+      { const me = rm.state.players.get(P1.sessionId); let th = null, te = null; P1.onMessage('thief', (m) => { th = m; }); P1.onMessage('thiefEnd', (m) => { te = m; });
+        if (![...rm.state.pets.values()].some((q) => q.owner === P1.sessionId)) { const pet = new Pet(); Object.assign(pet, { type: 0, size: 0, mut: 0, owner: P1.sessionId, slot: rm.freeSlot(P1.sessionId), holder: '' }); rm.state.pets.set('thief-test', pet); }
+        me.income = Math.max(me.income, 100); me.lockLeft = 0; rm.thieves.clear(); rm.teleport(P1.sessionId, { x: 20, y: 10, z: 20 }); await wait(300); me.income = Math.max(me.income, 100);
+        assert.ok(rm.spawnThief(), 'ladrão aparece para quem está longe da base'); await until(() => th, 3000, 'aviso do ladrão'); assert.ok(th.secs > 0 && th.loss > 0 && th.gain > 0);
+        const c0 = me.coins; rm.teleport(P1.sessionId, rm.spawnFor(me)); await until(() => te, 3000, 'ladrão espantado'); assert.ok(te.won && me.coins >= c0 + te.gain - 1, 'voltar à base espanta o ladrão e dá bônus');
+        te = null; me.coins = 1000; me.income = Math.max(me.income, 100); rm.teleport(P1.sessionId, { x: 20, y: 10, z: 20 }); await wait(300); rm.spawnThief(); rm.thieves.get(P1.sessionId).left = 0.1;
+        const pets0 = rm.state.pets.size; await until(() => te, 3000, 'ladrão foge'); assert.ok(!te.won && me.coins === 1000 - te.loss, 'falhar custa moedas'); assert.equal(rm.state.pets.size, pets0, 'nunca leva o pet');
+        rm.state.pets.delete('thief-test'); }
       // tecla B: volta à própria base (não vale carregando um pet)
       { const me = rm.state.players.get(P1.sessionId), sp = rm.spawnFor(me); rm.teleport(P1.sessionId, { x: 20, y: 10, z: 20 }); await wait(200); me.holding = '';
         P1.send('home', {}); await until(() => Math.hypot(me.x - sp.x, me.z - sp.z) < 1.5, 3000, 'B volta à base');

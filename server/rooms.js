@@ -795,6 +795,7 @@ export class StealPetRoom extends BaseRoom {
     this.onMessage('trap', (c) => this.placeTrap(c)); this.nextTrap = 1;
     this.tradeReqs = new Map(); this.trades = new Map(); this.tradeOf = new Map(); this.nextTrade = 1;
     this.onMessage('tradeReq', (c, m) => this.tradeReq(c, m)); this.onMessage('tradeAnswer', (c, m) => this.tradeAnswer(c, m)); this.onMessage('tradeOffer', (c, m) => this.tradeOffer(c, m)); this.onMessage('tradeReady', (c, m) => this.tradeReady(c, m)); this.onMessage('tradeCancel', (c) => this.cancelTrade(c.sessionId, 'cancelada'));
+    this.thieves = new Map(); // ladrões ativos: id do jogador -> { left, loss, gain }
     this.state.crateOn = 0; this.crateIn = process.env.CRATE_NOW ? 4 : SP.crate.every * (0.5 + Math.random() * 0.6);
     this.nextOffer = 1; this.offerIn = 1.5;
     this.onMessage('gear', (c, m) => this.buyGear(c, m));
@@ -1127,6 +1128,27 @@ export class StealPetRoom extends BaseRoom {
     const cost = this.upgCost(p.upg); if (p.coins < cost) { c.send('deny', { text: `Melhorar a fábrica custa ${cost} moedas.` }); return; }
     p.coins -= cost; p.upg++; c.send('gear', { id: 'upg' });
   }
+  // ---- ladrão: se você está longe da base destrancada, ele aparece; volte para a base ou tranque (L) em 12 s ----
+  // Espantar rende um bônus de moedas; falhar custa um pouco de moedas (nunca o pet).
+  updateThieves(dt) {
+    this.thiefIn = (this.thiefIn ?? (process.env.THIEF_NOW ? 3 : 90 * (0.7 + Math.random() * 0.6))) - dt;
+    if (this.thiefIn <= 0) { this.thiefIn = 100 * (0.7 + Math.random() * 0.8); this.spawnThief(); }
+    for (const [id, t] of this.thieves) {
+      const p = this.state.players.get(id), c = this.clients.find((q) => q.sessionId === id);
+      if (!p || !c) { this.thieves.delete(id); continue; }
+      if (p.lockLeft > 0 || this.inOwnPlot(p)) { p.coins += t.gain; c.send('thiefEnd', { won: true, gain: t.gain }); this.thieves.delete(id); continue; }
+      t.left -= dt;
+      if (t.left <= 0) { const loss = Math.min(p.coins, t.loss); p.coins -= loss; c.send('thiefEnd', { won: false, loss }); this.thieves.delete(id); }
+    }
+  }
+  spawnThief() {
+    const cands = [...this.state.players.entries()].filter(([id, p]) => !this.thieves.has(id) && p.plot >= 0 && p.lockLeft <= 0 && !this.inOwnPlot(p) && p.income > 0
+      && this.clients.some((c) => c.sessionId === id) && [...this.state.pets.values()].some((q) => q.owner === id && !q.holder));
+    if (!cands.length) return false;
+    const [id, p] = cands[Math.floor(Math.random() * cands.length)], t = { left: 12, loss: Math.round(p.income * 15), gain: Math.round(p.income * 30) + 50 };
+    this.thieves.set(id, t); this.clients.find((c) => c.sessionId === id)?.send('thief', { secs: t.left, loss: t.loss, gain: t.gain });
+    return true;
+  }
   lockBase(c) {
     const p = this.playerOf(c); if (!p) return;
     if (p.lockLeft > 0) return;
@@ -1170,7 +1192,7 @@ export class StealPetRoom extends BaseRoom {
     }
     this.saveAcc += dt; if (this.saveAcc > 20) { this.saveAcc = 0; this.tokens.forEach((t, sid) => this.snapshot(sid)); }
     if (!this.state.crateOn && this.state.players.size > 0) { this.crateIn -= dt; if (this.crateIn <= 0) this.spawnCrate(); }
-    this.checkTraps();
+    this.checkTraps(); this.updateThieves(dt);
     // esteira de pets
     this.divineIn = (this.divineIn ?? (process.env.DIVINE_NOW ? 5 : SP.divine.every * (0.6 + Math.random() * 0.5))) - dt;
     if (this.divineIn <= 0 && this.state.players.size > 0) { this.spawnDivine(); this.divineIn = SP.divine.every * (0.8 + Math.random() * 0.5); }

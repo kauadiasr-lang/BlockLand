@@ -154,6 +154,8 @@ export function createStealPet(ctx) {
     room.onMessage('tradeState', (m) => { S.trade = m; openTrade(room); });
     room.onMessage('tradeEnd', (m) => { toast(`Troca encerrada: ${m.why}`, 3200); closeTrade(); });
     room.onMessage('tradeDone', () => { banner('Troca concluída!', 2200); sfx.win(); closeTrade(); });
+    room.onMessage('thief', (m) => { banner('👻 Ladrão na sua base!', 2600); toast(`Volte para a base (B) ou tranque (L) em ${m.secs}s, senão perde ${fmt(m.loss)} moedas`, 6000); sfx.event(); });
+    room.onMessage('thiefEnd', (m) => { if (m.won) { toast(`Você espantou o ladrão! +${fmt(m.gain)} moedas`, 3500); sfx.win(); } else { toast(`O ladrão fugiu com ${fmt(m.loss)} moedas`, 3500); } });
     room.onMessage('rareOffer', (m) => { banner(`${m.rarity >= 6 ? '★ SECRETO' : 'Mítico'} na esteira: ${m.name}`, 2800); toast(`Custa ${fmt(m.price)} moedas — corra!`, 4500); sfx.event(); });
     room.onMessage('divine', (m) => { banner(`★ Oferta DIVINA: ${m.name} ★`, 3600); toast(`Na esteira por ${fmt(m.price)} moedas — corra!`, 6000); sfx.event(); setTimeout(() => sfx.win(), 500); });
     room.onMessage('trapped', (m) => { const dx = G.body.x - m.x, dz = G.body.z - m.z; if (m.id === room.sessionId) { banner('Armadilha! Você está atordoado', 2600); sfx.hurt(); } else if (Math.hypot(dx, dz) < 30) sfx.hit(); for (let i = 0; i < 18; i++) { const sp = labelSprite('✦', { size: 0.5, color: '#ffe27a', depth: false, bg: null }); sp.position.set(m.x + (Math.random() - 0.5) * 1.6, G.meta.top + 0.5 + Math.random() * 1.8, m.z + (Math.random() - 0.5) * 1.6); S.group.add(sp); (S.pops ||= []).push({ sp, t: 0.6 + Math.random() * 0.5 }); } });

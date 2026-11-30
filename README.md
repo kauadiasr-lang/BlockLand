@@ -302,3 +302,4 @@ Há teste automático no `npm run e2e` (frente ≠ costas e frente ≠ lateral n
 - O preço de cada pet fica dourado se você pode pagar e vermelho se faltam moedas.
 - O pet nasce crescendo no portal de entrada e encolhe ao chegar ao portal de saída.
 - **Tecla B** (botão BASE no celular) volta à própria base, a cada 1,5 s no máximo e nunca carregando um pet. Quem carrega um pet roubado anda a 85% da velocidade (servidor e cliente calculam igual).
+- **Ladrão** (Steal a Pet): de tempos em tempos, se você está longe da sua base destrancada e tem pets, aparece um aviso com 12 s para voltar à base (tecla B) ou trancá-la (L). Espantar rende um bônus de moedas (30 s da sua renda); falhar custa 15 s de renda. O pet nunca é levado.
