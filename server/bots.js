@@ -55,8 +55,8 @@ export class Brain {
   ownShield(p) { if (!this.shieldKeys) { const mt = (this.room.meta.teams || []).find((t) => t.id === p.team); this.shieldKeys = new Set((mt?.shield || []).map(([x, y, z]) => `${x},${y},${z}`)); } return this.shieldKeys; }
 
   // anda até (tx,tz); quebra paredes postas, sobe degraus de 1 bloco e (se permitido) faz ponte com lã sobre o vazio
-  go(p, b, inp, tx, tz, bridge) {
-    { const wp = this.houseDetour(p, tx, tz); if (wp && Math.hypot(wp[0] - p.x, wp[1] - p.z) > 1.2) { tx = wp[0]; tz = wp[1]; } } // (um desvio que aponta para onde já estou não ajuda)
+  go(p, b, inp, tx, tz, bridge, noDetour) {
+    if (!noDetour) { const wp = this.houseDetour(p, tx, tz); if (wp && Math.hypot(wp[0] - p.x, wp[1] - p.z) > 1.2) { tx = wp[0]; tz = wp[1]; } } // (um desvio que aponta para onde já estou não ajuda; noDetour: migalha da trilha próxima, que o próprio robô já pisou)
     const r = this.room, w = r.world, dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz);
     if (d < 0.6) { inp.mx = inp.mz = 0; return d; }
     let ux = dx / d, uz = dz / d; inp.jump = false;
@@ -171,7 +171,7 @@ export class Brain {
     if (this.mode === 'fight') {
       const t = r.state.players.get(this.target);
       if (!t || !t.alive || t.spectator || Math.hypot(t.x - p.x, t.z - p.z) > 16 || this.modeT > 20) this.to('farm');
-      else { const d = this.attack(p, this.target, t, inp); if (d > 1.7) this.go(p, b, inp, t.x, t.z, false); else inp.mx = inp.mz = 0; if (d < 3 && this.rnd() < 0.02) inp.jump = true; }
+      else { const d = this.attack(p, this.target, t, inp); if (d > 1.7) this.go(p, b, inp, t.x, t.z, p.wool >= 12); else inp.mx = inp.mz = 0; if (d < 3 && this.rnd() < 0.02) inp.jump = true; } // com lã de sobra (12+) faz ponte até o inimigo: antes os dois se encaravam do outro lado do vazio
     } else if (this.mode === 'raid') {
       const et = r.meta.teams.find((t) => t.id === this.target), eTs = r.state.teams.get(this.target);
       if (!et || !eTs || this.modeT > 90 || p.wool < 10 && Math.hypot(p.x - et.cx, p.z - et.cz) > 12) this.to('farm'); // volta se a lã chega ao mínimo para o retorno
@@ -187,7 +187,7 @@ export class Brain {
     } else if (ts?.bed && p.wool >= 4 && this.modeT > 2 && this.repairShield(p, b, inp, mt)) { // repõe a lã do escudo da própria cama
     } else { // farm: volta pelo mesmo caminho (migalhas) até o gerador do time, fica nele (ferro/ouro) e compra
       const dh = Math.hypot(p.x - mt.gen.x, p.z - mt.gen.z);
-      if (dh > 4 && this.trail.length) { const tp = this.trail[this.trail.length - 1]; if (Math.hypot(tp[0] - p.x, tp[1] - p.z) < 0.9) this.trail.pop(); this.go(p, b, inp, tp[0], tp[1], p.wool > 0); }
+      if (dh > 4 && this.trail.length) { const tp = this.trail[this.trail.length - 1]; if (Math.hypot(tp[0] - p.x, tp[1] - p.z) < 0.9) this.trail.pop(); this.go(p, b, inp, tp[0], tp[1], p.wool > 0, Math.hypot(tp[0] - p.x, tp[1] - p.z) < 2.6); } // migalha perto: segue reto (sem desvio, que fazia o robô oscilar)
       else { this.go(p, b, inp, mt.gen.x, mt.gen.z, dh > 4 && p.wool > 0); if (dh < 1.2) { inp.mx = inp.mz = 0; } }
       if (dh > 14 && p.wool < 4 && this.modeT > 25) this.stranded = (this.stranded || 0) + 1 / 30; else this.stranded = 0; // sem lã e longe de casa: não tem como voltar
     }
