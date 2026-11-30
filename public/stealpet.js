@@ -122,6 +122,10 @@ export function createStealPet(ctx) {
       e.obj.position.set(x, y, z); e.obj.rotation.y = 0; // andam para +z (do portal de entrada para o de saída)
       const d = e.obj.position.distanceTo(ctx.camera.position); e.obj.visible = d < 60; e.label.visible = e.price.visible = d < 18;
       [e.label, e.price].forEach((sp) => { sp.scale.setScalar(0.96 * Math.min(1.5, Math.max(0.55, d / 8))); sp.scale.y = sp.scale.x / 4; });
+      if (e.price.visible) { // preço dourado se você pode pagar, vermelho se faltam moedas (só redesenha ao mudar)
+        const can = (G.room?.state.players.get(G.room.sessionId)?.coins ?? 0) >= e.o.price;
+        if (e.can !== can) { e.can = can; const np = labelSprite(`${fmt(e.o.price)} moedas`, { size: 0.26, color: can ? '#ffe27a' : '#ff8a8a', depth: false }); np.position.copy(e.price.position); e.obj.remove(e.price); e.price.material.map.dispose(); e.price.material.dispose(); e.price = np; e.obj.add(np); }
+      }
       if (e.obj.visible && d < 36) e.model.userData.tick?.(dt, S.clock);
     });
     if (S.belt) S.belt.list.forEach(({ m, i }) => { m.position.z = BELT.z0 + ((i * S.belt.spacing + t * BELT.speed) % S.belt.len); }); // as setas andam na velocidade dos pets
