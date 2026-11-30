@@ -159,6 +159,13 @@ function buildDecor() {
       const h = b.h || 1, mat = new THREE.MeshLambertMaterial({ color: b.color, transparent: b.kind === 'blink', emissive: b.kind === 'blink' ? b.color : '#000', emissiveIntensity: 0.35 });
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(b.w, h, b.d), mat); mesh.userData.mi = i; add(mesh); G.moving.push(mesh);
       if (b.kind === 'blink') { const ghost = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(b.w, 1, b.d)), new THREE.LineBasicMaterial({ color: b.color, transparent: true, opacity: 0.55 })); ghost.visible = false; add(ghost); mesh.userData.ghost = ghost; }
+      if (b.kind === 'belt') { // esteira: setas amarelas que correm na direção em que ela empurra
+        const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d'); g.fillStyle = '#2a2f3a'; g.fillRect(0, 0, 64, 64);
+        g.fillStyle = '#ffd24a'; g.beginPath(); g.moveTo(14, 10); g.lineTo(34, 32); g.lineTo(14, 54); g.lineTo(24, 54); g.lineTo(44, 32); g.lineTo(24, 10); g.closePath(); g.fill();
+        const tex = new THREE.CanvasTexture(cv); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(b.w, b.d); tex.magFilter = THREE.NearestFilter; tex.colorSpace = THREE.SRGBColorSpace;
+        const plane = new THREE.Mesh(new THREE.PlaneGeometry(b.w, b.d), new THREE.MeshBasicMaterial({ map: tex })), ang = Math.abs(b.vx) >= Math.abs(b.vz) ? (b.vx > 0 ? 0 : Math.PI) : (b.vz > 0 ? -Math.PI / 2 : Math.PI / 2);
+        plane.rotation.set(-Math.PI / 2, 0, ang); plane.position.y = h / 2 + 0.01; mesh.add(plane); mesh.userData.belt = { tex, speed: Math.hypot(b.vx, b.vz) };
+      }
       if (b.h) { const stripe = new THREE.Mesh(new THREE.BoxGeometry(b.w + 0.02, 0.22, b.d + 0.02), new THREE.MeshBasicMaterial({ color: '#ffe27a' })); stripe.position.y = h * 0.25; mesh.add(stripe); }
     });
     m.cps.forEach((c) => { if (c.cp > 0) { const fl = m.floors?.[c.cp]; const l = labelSprite(`Andar ${c.cp + 1}${fl ? ' · ' + fl.name : ''}`, { size: 1.1, color: fl?.color || '#9dffb8', depth: true }); l.position.set((c.x0 + c.x1) / 2, c.top + 3, (c.z0 + c.z1) / 2); add(l); } });
@@ -410,7 +417,7 @@ function updateHud() {
     else if (st.phase === 'playing') { txt = fmt(st.timer); const ts = st.teams.get(me.team); sub = me.spectator ? 'Você está eliminado' : ts ? (ts.bed ? 'Sua cama está protegida ✔' : 'Sua cama foi destruída! ✖') : ''; }
     else txt = st.winner ? `Time ${TEAMS.find((t) => t.id === st.winner)?.name} venceu!` : 'Fim de jogo';
   } else if (ob) {
-    if (st.phase === 'playing' && me.cp > (G.lastCp ?? 0)) { banner(`Andar ${me.cp + 1}: ${G.meta.floors?.[me.cp]?.name || ''}`, 2200); sfx.coin(); }
+    if (st.phase === 'playing' && me.cp > (G.lastCp ?? 0)) { banner(`Andar ${me.cp + 1}: ${G.meta.floors?.[me.cp]?.name || ''}${G.meta.floors?.[me.cp]?.mech ? ' — ' + G.meta.floors[me.cp].mech : ''}`, 3200); sfx.coin(); }
     G.lastCp = st.phase === 'playing' ? me.cp : 0;
     if (st.phase === 'playing') { const fl = G.meta.floors || [], nx = fl[me.cp + 1]; sub = `Andar ${me.cp + 1}/${fl.length || 8} · ${fl[me.cp]?.name || ''}${nx ? ' → próximo: ' + nx.name : ' → chegada!'}`; }
     if (st.phase === 'waiting') txt = `Começa em ${Math.ceil(st.timer)}s`; else if (st.phase === 'playing') txt = fmt(st.timer); else txt = `Próxima rodada em ${Math.ceil(st.timer)}s`;
@@ -698,7 +705,7 @@ function frame(now) {
     if (G.inGame) { if (G.mouse[0]) act(0); if (G.mouse[2]) act(2); }
 
     // plataformas móveis, itens girando, portais pulsando
-    G.moving.forEach((mesh) => { const b = boxes[mesh.userData.mi]; mesh.position.set((b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2, (b.minZ + b.maxZ) / 2); const gh = mesh.userData.ghost; if (gh) { mesh.visible = !b.off && (!b.warn || Math.sin(clock * 30) > 0); gh.visible = !!b.off; gh.position.copy(mesh.position); } });
+    G.moving.forEach((mesh) => { const b = boxes[mesh.userData.mi]; mesh.position.set((b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2, (b.minZ + b.maxZ) / 2); const bt = mesh.userData.belt; if (bt) bt.tex.offset.x = -((clock * bt.speed) % 1); /* as setas da esteira correm */ const gh = mesh.userData.ghost; if (gh) { mesh.visible = !b.off && (!b.warn || Math.sin(clock * 30) > 0); gh.visible = !!b.off; gh.position.copy(mesh.position); } });
     G.orbMeshes.forEach((e) => { e.g.rotation.y += dt * 2.4; e.g.position.y = e.o.y + Math.sin(clock * 2.5 + e.ph) * 0.12; });
     (G.items || []).forEach((it) => { if (it.kind === 'spin') { it.obj.rotation.y += dt * 2; it.obj.position.y += Math.sin(clock * 3) * dt * 0.3; } });
     G.decor.children.forEach((o) => { if (o.userData.pulse) o.material.opacity = 0.45 + Math.sin(clock * 3) * 0.12; });

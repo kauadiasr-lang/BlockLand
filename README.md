@@ -116,7 +116,20 @@ avatar 3D em `public/dioramas.js`). A fonte "Lilita One" é carregada do Google 
 - **Cenário**: pilares e lampiões nas bases, flores, mato, árvores, lagoinhas e bancos na ilha; sons para chocar, roubar, guardar, vender e trancar.
 
 ## Obby (torre temática, estilo Tower of Hell)
-Uma torre de **8 andares**, cada um com seu tema: **Entrada** (neutro, sempre o 1º), **Campina**, **Vulcão**, **Gelo**, **Neon** (plataformas que piscam), **Deserto**, **Céu** e **Engrenagens** (plataformas que deslizam). Cada andar tem a mesma interface (entra por um checkpoint, sai por outro, na mesma posição e altura), então **qualquer tema liga a qualquer outro, em qualquer ordem**. Quando o tempo da rodada acaba, os andares 2 a 8 são **embaralhados** para a próxima rodada (o servidor refaz o mundo e avisa os jogadores). O código está em `shared/obby.js` (temas, caminhos e geração); `test/obby-tower.mjs` simula **todos os saltos** em várias ordens (física real) e confere que nenhuma pedra bate na cabeça de quem pula.
+Uma torre de **8 andares**, cada um com o seu tema **e as suas próprias plataformas** (não só blocos diferentes):
+
+| Andar (tema) | Plataformas próprias |
+|---|---|
+| **Entrada** (sempre o 1º) | pedras fixas, para aquecer |
+| **Campina** | balsas de madeira que deslizam |
+| **Vulcão** | brasas que somem e voltam, e pedras que deslizam |
+| **Gelo** | pedras de **gelo escorregadio** (o personagem desliza ao soltar o teclado) e icebergs que deslizam |
+| **Neon** | plataformas que piscam (o contorno mostra onde voltam) e algumas que deslizam |
+| **Deserto** | **esteiras** de areia que empurram quem está em cima e areia movediça que some |
+| **Céu** | nuvens que flutuam devagar |
+| **Engrenagens** | esteiras e plataformas que deslizam |
+
+A 1ª e a última pedra de cada andar são sempre fixas (entrada e saída seguras). O HUD mostra o mecanismo do andar quando você entra nele. Todos os andares têm a mesma interface (entra por um checkpoint, sai por outro, na mesma posição e altura), então **qualquer tema liga a qualquer outro, em qualquer ordem**. Quando o tempo da rodada acaba, os andares 2 a 8 são **embaralhados** para a próxima rodada (o servidor refaz o mundo e avisa os jogadores). O código está em `shared/obby.js` (temas, `mix` de plataformas de cada tema, caminhos e geração). O gelo escorregadio só vale no mundo do Obby (marca `world.icy`), então os outros modos não mudam. `test/obby-tower.mjs` simula **todos os saltos** em várias ordens (física real, com esteiras e gelo), confere que nenhuma pedra bate na cabeça de quem pula e que cada tema tem as suas plataformas.
 
 ## Hub (mais vivo)
 - **Moedas coletáveis**: 28 orbes giratórios espalhados pelo Hub (anel da praça, estrada, lago e colinas); as douradas valem 25. Coletar rende moedas para a loja de visual e o orbe volta depois de 50s (120s o dourado).

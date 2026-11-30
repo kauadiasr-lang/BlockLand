@@ -36,8 +36,8 @@ const rngSeed = (s) => () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; r
   for (const order of [DEFAULT_ORDER, [0, 7, 6, 5, 4, 3, 2, 1], shuffleOrder(rngSeed(31)), shuffleOrder(rngSeed(32))]) {
     const L = obbyLayout(order), st = L.stops, bad = [];
     for (let i = 0; i < st.length; i++) for (let j = i + 1; j < st.length; j++) {
-      if (j === i + 1) continue; const a = st[i], b = st[j], m = 0.2 + (a.amp || 0) + (b.amp || 0);
-      const overlap = Math.abs(a.cx - b.cx) < a.hw + b.hw + m && Math.abs(a.cz - b.cz) < a.hd + b.hd + m;
+      if (j === i + 1) continue; const a = st[i], b = st[j], ex = (s, ax) => (s.axis === ax ? s.amp || 0 : 0); // a folga conta só no eixo em que a plataforma realmente desliza
+      const overlap = Math.abs(a.cx - b.cx) < a.hw + b.hw + 0.2 + ex(a, 'x') + ex(b, 'x') && Math.abs(a.cz - b.cz) < a.hd + b.hd + 0.2 + ex(a, 'z') + ex(b, 'z');
       if (overlap && Math.abs(a.top - b.top) < 5) bad.push(`${i}(${a.cx},${a.cz},y${a.top}) x ${j}(${b.cx},${b.cz},y${b.top})`);
     }
     assert.equal(bad.length, 0, `pedras sobrepostas com menos de 5 blocos de diferença (ordem ${order.join('')}): ` + bad.slice(0, 6).join('; '));
@@ -46,6 +46,29 @@ const rngSeed = (s) => () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; r
   const L = obbyLayout(DEFAULT_ORDER);
   L.floors.forEach((f) => { const s = L.stops.filter((q) => q.floor === f.slot); assert.ok(s.slice(0, 2).every((q) => q.cx > 2) && s.slice(-2).every((q) => q.cx < -1.5), `${f.name}: entra por +x e sai por -x`); });
   console.log('ok pedras sem sobreposição vertical e andares que entram por +x e saem por -x');
+}
+
+// ---- 2c) cada tema tem as suas plataformas próprias, não só blocos diferentes ----
+{
+  const L = obbyLayout(DEFAULT_ORDER), kinds = (name) => { const s = L.stops.filter((q) => L.floors[q.floor]?.name === name); const c = {}; s.forEach((q) => { c[q.kind] = (c[q.kind] || 0) + 1; }); return c; };
+  const want = { Entrada: [], Campina: ['move'], Vulcão: ['blink', 'move'], Neon: ['blink', 'move'], Deserto: ['belt', 'blink'], Céu: ['move'], Engrenagens: ['belt', 'move'] };
+  for (const [name, ks] of Object.entries(want)) { const c = kinds(name); for (const k of ks) assert.ok(c[k] > 0, `${name}: tem plataformas "${k}" (tem ${JSON.stringify(c)})`); if (!ks.length) assert.deepEqual(Object.keys(c), ['static'], `${name}: só pedras fixas`); }
+  // 1ª e última pedras de cada andar são sempre fixas (entrada e saída seguras)
+  L.floors.forEach((f) => { const s = L.stops.filter((q) => q.floor === f.slot); assert.equal(s[0].kind, 'static', `${f.name}: 1ª pedra fixa`); assert.equal(s.at(-1).kind, 'static', `${f.name}: última pedra fixa`); });
+  // gelo: todas as pedras fixas do andar Gelo são de gelo (escorregadias) e o HUD descreve o mecanismo de cada andar
+  const w = buildObby(DEFAULT_ORDER), gelo = L.floors.find((f) => f.name === 'Gelo'); assert.ok(L.P.filter((p) => !p.cp && !p.finish && p.top > gelo.y0 && p.top <= gelo.y0 + 12 && w.get(p.x0, p.top - 1, p.z0) === B.ICE).length >= 5, 'o andar Gelo tem pedras de gelo');
+  L.floors.forEach((f) => assert.ok(typeof f.mech === 'string' && f.mech.length > 3, `${f.name}: texto do mecanismo para o HUD`));
+  // mover: desliza ao longo do caminho; esteira: carrega quem pisa
+  const belt = L.M.find((m) => m.kind === 'belt'); assert.ok(belt && (belt.vx || belt.vz) && Math.hypot(belt.vx, belt.vz) > 1, 'esteira tem velocidade');
+  const bx = getBoxes({ moving: [belt] }, 0)[0]; assert.ok(bx.belt && !bx.off && (bx.vx || bx.vz), 'getBoxes entrega a esteira com velocidade');
+  const rider = newBody({ x: belt.x, y: belt.top, z: belt.z }); rider.onGround = true; rider.ground = 0; const sx = rider.x, sz = rider.z;
+  const flat = { solid: (x, y) => y < belt.top - 1, get: () => 0 }; for (let i = 0; i < 30; i++) stepPlayer(rider, {}, 1 / 60, flat, [bx]);
+  assert.ok(Math.abs(rider.x - sx) + Math.abs(rider.z - sz) > 0.5 * Math.hypot(belt.vx, belt.vz) * 0.5, 'quem pisa na esteira é carregado: ' + (rider.x - sx).toFixed(2) + ',' + (rider.z - sz).toFixed(2));
+  // gelo escorrega só no mundo do Obby (world.icy) e bem mais que o chão comum
+  const slide = (blockId, icy) => { const ww = { solid: (x, y) => y < 10, get: (x, y) => (y === 9 ? blockId : 0), icy }; const q = newBody({ x: 0, y: 10, z: 0 }); q.onGround = true; for (let i = 0; i < 60; i++) stepPlayer(q, { mx: 1 }, 1 / 60, ww); const x0 = q.x; for (let i = 0; i < 90; i++) stepPlayer(q, {}, 1 / 60, ww); return q.x - x0; };
+  const ice = slide(B.ICE, true), stone = slide(B.STONE, true), iceOutside = slide(B.ICE, false);
+  assert.ok(ice > stone * 5 && ice > 1.2, `gelo escorrega (${ice.toFixed(2)} blocos) bem mais que pedra (${stone.toFixed(2)})`); assert.ok(Math.abs(iceOutside - stone) < 0.2, 'fora do Obby o gelo não escorrega (outros modos não mudam)');
+  console.log(`ok plataformas próprias de cada tema: esteira carrega, gelo escorrega só no Obby (desliza ${ice.toFixed(1)} blocos contra ${stone.toFixed(2)} na pedra)`);
 }
 
 // ---- 3) viabilidade de cada salto, simulada com a física do jogo ----

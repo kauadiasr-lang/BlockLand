@@ -194,6 +194,7 @@ export function buildHub() {
 // Torre temática de 8 andares (ver shared/obby.js): o andar 1 é fixo e os outros 7 são embaralhados a cada rodada; `order` = ordem dos temas.
 export function buildObby(order = DEFAULT_ORDER) {
   const w = new World([-16, 0, -16], [32, 128, 32]);
+  w.icy = true; // só neste mundo o bloco de gelo é escorregadio (ver shared/movement.js)
   const L = paintObby(w, order), c0 = L.cps[0];
   w.meta = {
     spawn: { x: c0.x0 + (c0.x1 - c0.x0) / 2, y: c0.top, z: c0.z0 + (c0.z1 - c0.z0) / 2 }, killY: 3, cps: L.cps, moving: L.M, finish: L.finish,
@@ -514,6 +515,9 @@ export function getBoxes(meta, t) {
     if (b.kind === 'blink') { // aparece por `on` segundos a cada `period`; avisa piscando no final
       const tt = (((t + ph) % b.period) + b.period) % b.period, on = tt < b.on;
       return { i, vx: 0, vz: 0, vy: 0, color: b.color, minX: b.x - hw, maxX: b.x + hw, minZ: b.z - hd, maxZ: b.z + hd, minY: b.top - 1, maxY: b.top, off: !on, warn: on && tt > b.on - 0.9 };
+    }
+    if (b.kind === 'belt') { // esteira: parada no lugar, mas carrega quem pisa nela na direção (vx, vz) — o motor já leva o jogador junto com a caixa em que ele está
+      return { i, vx: b.vx || 0, vz: b.vz || 0, vy: 0, color: b.color, belt: true, minX: b.x - hw, maxX: b.x + hw, minZ: b.z - hd, maxZ: b.z + hd, minY: b.top - 1, maxY: b.top };
     }
     const o = Math.sin(t * b.speed + ph) * b.amp, v = Math.cos(t * b.speed + ph) * b.amp * b.speed;
     const cx = b.x + (b.axis === 'x' ? o : 0), cz = b.z + (b.axis === 'z' ? o : 0), oy = b.axis === 'y' ? o : 0;

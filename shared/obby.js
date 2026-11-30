@@ -12,15 +12,24 @@ const pf = (x0, z0, w, d, top, block, extra = {}) => ({ x0, z0, w, d, top, block
 
 // ---------- temas ----------
 // stepLen = distância entre os centros das plataformas ao longo do caminho; pattern = formato do caminho; kind = comportamento de cada parada.
+// mix = plataformas PRÓPRIAS do tema: a primeira regra cujo `every` divide o índice da pedra vale (a 1ª e a última pedras de cada andar são sempre fixas,
+// para entrar e sair com segurança). Tipos: 'move' (desliza), 'blink' (some e volta), 'belt' (esteira que empurra). `mech` é o texto mostrado no HUD.
 export const OBBY_THEMES = [
-  { id: 'neutro', name: 'Entrada', color: '#cfd6e8', wall: B.STONE_BRICK, trim: B.WOOL_WHITE, lamp: B.LAMP, pattern: 'zigzag3', w: 2, blocks: [B.STONE_BRICK, B.COBBLE] },
-  { id: 'campina', name: 'Campina', color: '#58d44b', wall: B.PLANKS, trim: B.LOG, lamp: B.LAMP, pattern: 'zigzag5', w: 2, blocks: [B.WOOL_GREEN, B.WOOL_YELLOW, B.WOOL_WHITE, B.WOOL_ORANGE, B.WOOL_BLUE], flora: true },
-  { id: 'vulcao', name: 'Vulcão', color: '#ff6a2a', wall: B.OBSIDIAN, trim: B.BRICK, lamp: B.LAMP, pattern: 'zigzag5', w: 2, gap: 2.2, blocks: [B.STONE_BRICK, B.OBSIDIAN, B.BRICK], lava: true, moveEvery: 5 },
-  { id: 'gelo', name: 'Gelo', color: '#8fd8ff', wall: B.GLASS, trim: B.ICE, lamp: B.LAMP, pattern: 'zig3a', w: 2, blocks: [B.ICE, B.WOOL_WHITE] },
-  { id: 'neon', name: 'Neon', color: '#ff2e9a', wall: B.OBSIDIAN, trim: B.LAMP, lamp: B.LAMP, pattern: 'zigzag5', w: 2, blocks: [B.WOOL_PURPLE, B.WOOL_BLUE], blink: true },
-  { id: 'deserto', name: 'Deserto', color: '#f2cf3c', wall: B.SAND, trim: B.COBBLE, lamp: B.LAMP, pattern: 'zigzag3', w: 2, gap: 1.4, blocks: [B.SAND, B.COBBLE, B.WOOL_YELLOW], cactus: true },
-  { id: 'ceu', name: 'Céu', color: '#bfe3ff', wall: B.GLASS, trim: B.WOOL_WHITE, lamp: B.LAMP, pattern: 'zigzag3', w: 2, blocks: [B.WOOL_WHITE, B.WOOL_BLUE], pads: true },
-  { id: 'engrenagens', name: 'Engrenagens', color: '#b0b8c8', wall: B.IRON, trim: B.GOLD, lamp: B.LAMP, pattern: 'zig3b', w: 2, gap: 1.6, blocks: [B.IRON, B.STONE_BRICK], movers: true },
+  { id: 'neutro', name: 'Entrada', mech: 'pedras fixas (aquecimento)', color: '#cfd6e8', wall: B.STONE_BRICK, trim: B.WOOL_WHITE, lamp: B.LAMP, pattern: 'zigzag3', w: 2, blocks: [B.STONE_BRICK, B.COBBLE], mix: [] },
+  { id: 'campina', name: 'Campina', mech: 'balsas de madeira que deslizam', color: '#58d44b', wall: B.PLANKS, trim: B.LOG, lamp: B.LAMP, pattern: 'zigzag5', w: 2, blocks: [B.WOOL_GREEN, B.WOOL_YELLOW, B.WOOL_WHITE, B.WOOL_ORANGE, B.WOOL_BLUE], flora: true,
+    mix: [{ every: 3, kind: 'move', color: '#b07a3c', amp: 0.9, speed: 0.8 }] },
+  { id: 'vulcao', name: 'Vulcão', mech: 'brasas que somem e pedras que deslizam', color: '#ff6a2a', wall: B.OBSIDIAN, trim: B.BRICK, lamp: B.LAMP, pattern: 'zigzag5', w: 2, gap: 2.2, blocks: [B.STONE_BRICK, B.OBSIDIAN, B.BRICK], lava: true,
+    mix: [{ every: 3, kind: 'blink', color: '#ff7a2a', period: 4.6, on: 3.2 }, { every: 5, kind: 'move', color: '#ff9d3c', amp: 0.8, speed: 1.0 }] },
+  { id: 'gelo', name: 'Gelo', mech: 'gelo escorregadio e icebergs que deslizam', color: '#8fd8ff', wall: B.GLASS, trim: B.ICE, lamp: B.LAMP, pattern: 'zig3a', w: 2, blocks: [B.ICE],
+    mix: [{ every: 4, kind: 'move', color: '#bfeaff', amp: 0.8, speed: 0.8 }] },
+  { id: 'neon', name: 'Neon', mech: 'plataformas que piscam e algumas que deslizam', color: '#ff2e9a', wall: B.OBSIDIAN, trim: B.LAMP, lamp: B.LAMP, pattern: 'zigzag5', w: 2, blocks: [B.WOOL_PURPLE, B.WOOL_BLUE],
+    mix: [{ every: 4, kind: 'move', color: '#2fe8ff', amp: 0.8, speed: 1.0 }, { every: 1, kind: 'blink', period: 4, on: 2.8 }] },
+  { id: 'deserto', name: 'Deserto', mech: 'esteiras de areia e areia movediça que some', color: '#f2cf3c', wall: B.SAND, trim: B.COBBLE, lamp: B.LAMP, pattern: 'zigzag3', w: 2, gap: 1.4, blocks: [B.SAND, B.COBBLE, B.WOOL_YELLOW], cactus: true,
+    mix: [{ every: 3, kind: 'belt', speed: 1.8, color: '#7a6a3a' }, { every: 5, kind: 'blink', color: '#e0c070', period: 4.6, on: 3.4 }] },
+  { id: 'ceu', name: 'Céu', mech: 'nuvens que flutuam', color: '#bfe3ff', wall: B.GLASS, trim: B.WOOL_WHITE, lamp: B.LAMP, pattern: 'zigzag3', w: 2, blocks: [B.WOOL_WHITE, B.WOOL_BLUE],
+    mix: [{ every: 2, kind: 'move', color: '#ffffff', amp: 1.0, speed: 0.6 }] },
+  { id: 'engrenagens', name: 'Engrenagens', mech: 'esteiras e plataformas que deslizam', color: '#b0b8c8', wall: B.IRON, trim: B.GOLD, lamp: B.LAMP, pattern: 'zig3b', w: 2, gap: 1.6, blocks: [B.IRON, B.STONE_BRICK],
+    mix: [{ every: 3, kind: 'belt', speed: 2.0, color: '#5a6272' }, { every: 2, kind: 'move', color: '#9fb0c8', amp: 0.8, speed: 0.9 }] },
 ];
 export const NEUTRAL = 0;
 
@@ -78,26 +87,29 @@ export function obbyLayout(order = DEFAULT_ORDER) {
     const raw = PATTERNS[th.pattern](); let gap = th.gap ?? 2.0, line = place(raw, th.w + gap);
     while (line.length < H - 1 && gap > 0.8) { gap -= 0.1; line = place(raw, th.w + gap); } // precisa de pelo menos H-1 pedras para subir H blocos (no máximo 1 por passo)
     const n = line.length + 1; // passos entre as plataformas de checkpoint (incluindo os dois do começo e do fim)
-    const info = { slot: k, theme: order[k], name: th.name, id: th.id, color: th.color, y0, mirror, count: line.length, gap: +gap.toFixed(2) };
+    const info = { slot: k, theme: order[k], name: th.name, id: th.id, mech: th.mech, color: th.color, y0, mirror, count: line.length, gap: +gap.toFixed(2) };
     const w = th.w, d = th.w;
     for (let i = 1; i <= line.length; i++) {
       const top = y0 + Math.round((i * H) / n); // reparte os H blocos de subida: 0 ou 1 por passo
       const [px, pz] = line[i - 1];
       let x0 = Math.round(px - w / 2), z0 = Math.round(pz - d / 2);
       let block = th.blocks[i % th.blocks.length], extra = {};
-      let kind = 'static';
-      if (th.blink && i > 1 && i < line.length) kind = 'blink';
-      else if (th.moveEvery && i % th.moveEvery === 0 && i < line.length) kind = 'move';
-      else if (th.movers && i % 2 === 0 && i > 1 && i < line.length) kind = 'move';
+      const rule = i > 1 && i < line.length ? (th.mix || []).find((r) => i % r.every === 0) : null; // 1ª e última pedras: sempre fixas
+      const kind = rule ? rule.kind : 'static';
       if (kind === 'static') {
         const p = pf(x0, mz(z0, d), w, d, top, block, extra); P.push(p);
         stops.push({ kind: 'static', cx: p.x0 + p.w / 2, cz: p.z0 + p.d / 2, hw: p.w / 2, hd: p.d / 2, top, floor: k, i });
       } else if (kind === 'blink') {
-        const m = { kind: 'blink', x: x0 + w / 2, z: mzc(z0 + d / 2), w, d, top, color: th.id === 'neon' ? (i % 2 ? '#ff2e9a' : '#2fe8ff') : '#5be7ff', period: 4, on: 2.8, phase: i * 1.1 };
+        const m = { kind: 'blink', x: x0 + w / 2, z: mzc(z0 + d / 2), w, d, top, color: rule.color || (th.id === 'neon' ? (i % 2 ? '#ff2e9a' : '#2fe8ff') : '#5be7ff'), period: rule.period ?? 4, on: rule.on ?? 2.8, phase: i * 1.1 };
         M.push(m); stops.push({ kind: 'blink', cx: m.x, cz: m.z, hw: w / 2, hd: d / 2, top, floor: k, i });
+      } else if (kind === 'belt') { // esteira: carrega quem pisa nela; a direção alterna (x e z, para lá e para cá) entre as esteiras do andar
+        const n2 = Math.floor(i / rule.every), alongX = n2 % 2 === 1, sgn = Math.floor(n2 / 2) % 2 === 0 ? 1 : -1;
+        const m = { kind: 'belt', x: x0 + w / 2, z: mzc(z0 + d / 2), w, d, top, color: rule.color || '#5a6272', vx: alongX ? sgn * rule.speed : 0, vz: alongX ? 0 : sgn * rule.speed, phase: 0 };
+        M.push(m); stops.push({ kind: 'belt', cx: m.x, cz: m.z, hw: w / 2, hd: d / 2, top, floor: k, i, vx: m.vx, vz: m.vz });
       } else {
-        const axis = (i / 2) % 2 === 0 ? 'x' : 'z'; // desliza para o lado ou para a frente
-        const m = { x: x0 + w / 2, z: mzc(z0 + d / 2), w, d, top, color: th.id === 'vulcao' ? '#ff9d3c' : '#9fb0c8', axis, amp: 0.8, speed: 0.9, phase: i * 0.9 };
+        // desliza ao longo do caminho (em direção às pedras vizinhas da mesma fileira, onde há folga), nunca de lado para dentro da fileira ao lado
+        const pv = line[i - 2] ?? line[i - 1], nx = line[i] ?? line[i - 1], axis = rule.axis ?? (Math.abs(nx[0] - pv[0]) >= Math.abs(nx[1] - pv[1]) ? 'x' : 'z');
+        const m = { x: x0 + w / 2, z: mzc(z0 + d / 2), w, d, top, color: rule.color || '#9fb0c8', axis, amp: rule.amp ?? 0.8, speed: rule.speed ?? 0.9, phase: i * 0.9 };
         M.push(m); stops.push({ kind: 'move', cx: m.x, cz: m.z, hw: w / 2, hd: d / 2, top, floor: k, axis, amp: m.amp, i });
       }
     }

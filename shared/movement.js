@@ -24,6 +24,7 @@ export const MOVE = {
   coyote: 0.1,          // s: ainda pula logo depois de sair da borda
   jumpBuffer: 0.13,     // s: pular um pouco antes de pousar já conta
   landTime: 0.12,       // s em que o estado "pousando" permanece (animação/depuração)
+  iceAccel: 0.3, iceDecel: 0.09, // multiplicadores no gelo: acelera e freia bem mais devagar (desliza ~1,5 bloco ao soltar)
   step: 1 / 60,         // passo fixo da física
   halfW: 0.3, height: 1.8,
 };
@@ -72,7 +73,9 @@ export function stepPlayer(p, input, dt, world, boxes = []) {
   if (len > 1) { mx /= len; mz /= len; } // diagonal normalizada
   const spd = MOVE.maxSpeed * (p.spd || 1);
   const wantsMove = len > 0.001;
-  const rate = p.onGround ? (wantsMove ? MOVE.accelGround : MOVE.decelGround) : (wantsMove ? MOVE.accelAir : MOVE.decelAir);
+  // gelo (só em mundos com world.icy, o Obby): o chão responde devagar, então é preciso frear antes e o personagem desliza ao soltar
+  const onIce = p.onGround && world.icy && world.get(Math.floor(p.x), Math.floor(p.y) - 1, Math.floor(p.z)) === B.ICE;
+  const rate = p.onGround ? (wantsMove ? MOVE.accelGround * (onIce ? MOVE.iceAccel : 1) : MOVE.decelGround * (onIce ? MOVE.iceDecel : 1)) : (wantsMove ? MOVE.accelAir : MOVE.decelAir);
   const ex = mx * spd - p.hx, ez = mz * spd - p.hz, el = Math.hypot(ex, ez);
   if (el > 0) { const k = Math.min(el, rate * dt * (p.spd || 1)) / el; p.hx += ex * k; p.hz += ez * k; }
 
