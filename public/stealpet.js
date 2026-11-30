@@ -16,7 +16,7 @@ export function createStealPet(ctx) {
   scene.add(S.group); scene.add(S.fx);
 
   function reset() {
-    S.pets.forEach((e) => S.group.remove(e.obj)); S.pets.clear(); S.offers.forEach((e) => scene.remove(e.obj)); S.offers.clear(); S.belt = null;
+    S.pets.forEach((e) => S.group.remove(e.obj)); S.pets.clear(); S.offers.forEach((e) => scene.remove(e.obj)); S.offers.clear(); (S.dying || []).forEach((q) => scene.remove(q.obj)); S.dying = []; S.belt = null;
     S.group.clear(); S.board = null; S.eggs = []; S.plotLabels = []; S.hold = null; S.target = null; S.near = null; closePanel();
     $('holdbar').classList.add('hidden'); $('hatch').classList.add('hidden');
     setEvent('');
@@ -128,6 +128,7 @@ export function createStealPet(ctx) {
       }
       if (e.obj.visible && d < 36) e.model.userData.tick?.(dt, S.clock);
     });
+    if (S.dying?.length) S.dying = S.dying.filter((q) => { q.t += dt; const f = Math.max(0, 1 - q.t / 0.45); q.obj.scale.setScalar(f); q.obj.position.z += BELT.speed * dt; q.obj.rotation.y += dt * 9; q.obj.children.forEach((c) => { if (c.isSprite) c.visible = false; }); if (q.t >= 0.45) { scene.remove(q.obj); return false; } return true; });
     if (S.belt) S.belt.list.forEach(({ m, i }) => { m.position.z = BELT.z0 + ((i * S.belt.spacing + t * BELT.speed) % S.belt.len); }); // as setas andam na velocidade dos pets
   }
   function nearestOffer(room) {
@@ -138,7 +139,7 @@ export function createStealPet(ctx) {
   function attach(room) {
     S.joinMs = performance.now();
     room.state.offers.onAdd((o, id) => addOffer(o, id));
-    room.state.offers.onRemove((o, id) => { const e = S.offers.get(id); if (e) { scene.remove(e.obj); S.offers.delete(id); } });
+    room.state.offers.onRemove((o, id) => { const e = S.offers.get(id); if (e) { S.offers.delete(id); if (e.obj.visible && e.obj.position.z > BELT.z1 - 4) (S.dying ||= []).push({ obj: e.obj, t: 0 }); else scene.remove(e.obj); } }); // chegou ao portal de saída: encolhe e some
     room.state.pets.onAdd((pet, id) => addPet(pet, id));
     room.state.pets.onRemove((pet, id) => { const e = S.pets.get(id); if (e) { scene.remove(e.obj); S.pets.delete(id); } });
     room.onMessage('hatched', (m) => showHatch(m));
