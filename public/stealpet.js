@@ -64,7 +64,7 @@ export function createStealPet(ctx) {
       { const lb = p.lockBtn; if (lb) { // botão de trancar: base vermelha + botão que afunda ao pisar
         const base = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.7, 0.12, 20), new THREE.MeshLambertMaterial({ color: 0x3a3f4a })); base.position.set(lb.x, lb.y + 0.06, lb.z); S.group.add(base);
         const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.5, 0.16, 20), new THREE.MeshBasicMaterial({ color: 0xff3b50 })); cap.position.set(lb.x, lb.y + 0.2, lb.z); S.group.add(cap);
-        const lab = labelSprite('TRANCAR', { size: 0.36, color: '#ff9aa6', depth: true }); lab.position.set(lb.x, lb.y + 1.1, lb.z); S.group.add(lab); (S.lockCaps ||= []).push({ cap, lb }); } }
+        const lab = labelSprite('TRANCAR', { size: 0.36, color: '#ff9aa6', depth: true }); lab.position.set(lb.x, lb.y + 1.1, lb.z); S.group.add(lab); (S.lockCaps ||= []).push({ cap, lb, plot: p.i }); } }
       const sp = { sprite: null, text: '', dome, locks }; sp.pos = new THREE.Vector3(p.cx + 0.5, meta.top + 4.2, p.cz + 0.5); S.plotLabels.push(sp);
     });
   }
@@ -410,7 +410,7 @@ export function createStealPet(ctx) {
     if (S.crate) { const st = room.state, on = st.crateOn === 1; S.crate.g.visible = on; if (on) { S.crate.g.position.set(st.crateX, G.meta.top + 0.1, st.crateZ); S.crate.box.rotation.y += dt * 1.4; S.crate.box.position.y = 0.7 + Math.sin(clock * 3) * 0.12; S.crate.star.rotation.y += dt * 3; } }
     updateEvent(dt, clock, room);
     updatePets(dt, room); updateOffers(dt, room);
-    S.lockCaps?.forEach(({ cap, lb }) => { const on = Math.abs(G.body.x - lb.x) < 0.7 && Math.abs(G.body.z - lb.z) < 0.7 && Math.abs(G.body.y - lb.y) < 0.6; cap.position.y = lb.y + (on ? 0.1 : 0.2); }); // o botão afunda quando você pisa
+    S.lockCaps?.forEach(({ cap, lb, plot }) => { let locked = false; room.state.players.forEach((q) => { if (q.plot === plot && q.lockLeft > 0) locked = true; }); cap.material.color.setHex(locked ? 0x59606e : 0xff3b50); const on = Math.abs(G.body.x - lb.x) < 0.7 && Math.abs(G.body.z - lb.z) < 0.7 && Math.abs(G.body.y - lb.y) < 0.6; cap.position.y = lb.y + (on ? 0.1 : 0.2); }); // o botão afunda quando você pisa
     S.eggs.forEach((e, i) => { e.egg.rotation.y += dt * 1.2; e.egg.position.y = e.e.y + 0.12 + Math.sin(clock * 2 + i) * 0.07; });
     S.group.children.forEach((o) => { if (o.isSprite && o.userData.egg) o.visible = Math.hypot(G.body.x - o.position.x, G.body.z - o.position.z) > 3.4; });
     // rótulos das bases
