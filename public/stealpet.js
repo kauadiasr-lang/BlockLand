@@ -436,7 +436,7 @@ export function createStealPet(ctx) {
             if (S.hold.t >= need) { room.send('steal', { id: tp.id }); S.hold = null; S.holdDone = true; }
           } else msg = `Segure <kbd>E</kbd> Roubar ${nm} de ${esc(tp.owner.name)}`;
         }
-      } else if (inOwnPlot(room, me)) msg = '<kbd>P</kbd> Meus pets · <kbd>L</kbd> Trancar a base';
+      } else if (inOwnPlot(room, me)) msg = '<kbd>P</kbd> Meus pets · <kbd>L</kbd> Trancar a base · <kbd>B</kbd> Voltar';
     }
     if (!G.keys.KeyE) { S.hold = null; S.holdDone = false; }
     if (bar === null) S.hold = null;
