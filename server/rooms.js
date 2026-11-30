@@ -1132,7 +1132,7 @@ export class StealPetRoom extends BaseRoom {
   // Espantar rende um bônus de moedas; falhar custa um pouco de moedas (nunca o pet).
   updateThieves(dt) {
     this.thiefIn = (this.thiefIn ?? (process.env.THIEF_NOW ? 3 : 90 * (0.7 + Math.random() * 0.6))) - dt;
-    if (this.thiefIn <= 0) { this.thiefIn = 100 * (0.7 + Math.random() * 0.8); this.spawnThief(); }
+    if (this.thiefIn <= 0) { this.thiefIn = 100 * (0.7 + Math.random() * 0.8); if (!process.env.THIEF_OFF) this.spawnThief(); } // THIEF_OFF: sem sorteio automático (testes)
     for (const [id, t] of this.thieves) {
       const p = this.state.players.get(id), c = this.clients.find((q) => q.sessionId === id);
       if (!p || !c) { this.thieves.delete(id); continue; }
