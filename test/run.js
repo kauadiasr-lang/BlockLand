@@ -569,7 +569,11 @@ try {
     P2.send('place', {}); await until(() => pet.owner === P2.sessionId && pet.holder === '', 3000, 'guardou');
     console.log('ok pet guardado na base do ladrão');
     // base trancada impede roubo
-    rm.state.players.get(P2.sessionId).coins = 5000; P2.send('lock', {}); await until(() => s2().lockLeft > 0, 3000, 'trava');
+    // a trava é um botão vermelho no fundo da base: a tecla/mensagem 'lock' não existe mais e pisar no botão tranca
+    { const pl2 = meta.plots[s2().plot], lb = pl2.lockBtn; assert.ok(lb && Math.abs(lb.x - pl2.cx) <= 6, 'a base tem botão de trancar');
+      rm.state.players.get(P2.sessionId).coins = 5000; P2.send('lock', {}); await wait(400); assert.equal(s2().lockLeft, 0, 'a mensagem antiga "lock" não tranca mais');
+      rm.teleport(P2.sessionId, { x: lb.x, y: 10, z: lb.z }); await until(() => s2().lockLeft > 0, 3000, 'pisar no botão tranca'); rm.teleport(P2.sessionId, rm.spawnFor(s2())); await wait(200); }
+
     const pad2 = meta.plots[s2().plot].slots[pet.slot];
     rm.teleport(P1.sessionId, { x: pad2.x + 1.6, y: 10, z: pad2.z }); await wait(900);
     P1.send('stealStart', { id: pid }); await wait(stealTime(pet.type) * 1000 + 300); P1.send('steal', { id: pid }); await wait(300);

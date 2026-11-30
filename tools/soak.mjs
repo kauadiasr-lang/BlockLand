@@ -44,7 +44,7 @@ const act = (i) => {
   else if (r === 6 && Math.random() < 0.2) c.send('rebirth', {});
   else if (r === 7) c.send('gear', { id: pick(['speed', 'cloak', 'luck']) });
   else if (r === 8) { const pl = meta.plots[p.plot]; rm.teleport(id, { x: pl.cx + 0.5 + rnd(5) - 2, y: 10, z: pl.cz + 0.5 + rnd(5) - 2 }); c.send('trap', {}); }
-  else if (r === 9) c.send('lock', {});
+  else if (r === 9) { const lb = meta.plots[p.plot]?.lockBtn; if (lb) rm.teleport(id, { x: lb.x, y: 10, z: lb.z }); }
   else if ((r === 10 || r === 11 || r === 13) && others.length) { const [pid, q] = pick(others), ow = rm.state.players.get(q.owner), pad = ow && meta.plots[ow.plot]?.slots[q.slot]; if (pad && !p.holding) { busy.add(i); rm.teleport(id, { x: pad.x + 1.2, y: 10, z: pad.z }); c.send('stealStart', { id: pid }); setTimeout(() => { c.send('steal', { id: pid }); setTimeout(() => { const pl2 = meta.plots[p.plot]; rm.teleport(id, { x: pl2.cx + 0.5, y: 10, z: pl2.cz + 0.5 }); c.send('place', {}); busy.delete(i); }, 700 + rnd(1500)); }, stealTime(q.type) * 1000 + 300); } }
   else if (r === 12) { const pl = meta.plots[p.plot]; rm.teleport(id, { x: pl.cx + 0.5, y: 10, z: pl.cz + 0.5 }); c.send('place', {}); }
   else if (r === 13) c.send('drop', {});
@@ -54,7 +54,7 @@ const act = (i) => {
   else if (r === 17) c.send('tradeAnswer', { from: pick(ids), ok: Math.random() < 0.8 });
   else if (r === 18) c.send('tradeCancel', {});
   else if (r === 19) c.send('input', { mx: Math.random() * 2 - 1, mz: Math.random() * 2 - 1, jump: Math.random() < 0.3, ay: Math.random() * 6, ap: 0, ry: 0 });
-  else if (r === 20) { const pl = meta.plots[p.plot]; rm.teleport(id, { x: pl.cx + 0.5, y: 10, z: pl.cz + 0.5 }); c.send('lock', {}); }
+  else if (r === 20) { const pl = meta.plots[p.plot]; rm.teleport(id, { x: pl.lockBtn.x, y: 10, z: pl.lockBtn.z }); }
   else if (r === 21 && mine.length) c.send('drop', {});
   else if (r === 22 && mine.length) c.send('fav', { id: pick(mine)[0] });
   else if (r === 23) { const pl = meta.plots[p.plot]; rm.teleport(id, { x: pl.cx + 0.5, y: 10, z: pl.cz + 0.5 }); c.send('sellCheap', {}); }

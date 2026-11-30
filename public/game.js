@@ -521,7 +521,7 @@ const HOWTO = {
   skywars: { name: 'Skywars', goal: 'Último vivo vence. Abra baús, faça pontes de lã e derrube os outros no vazio.', tips: ['E olhando para um baú abre; os do centro têm itens melhores', 'Você começa com 12 de lã: use para fazer ponte até as outras ilhas', 'Os baús são reabastecidos aos 2:30, 5:00 e 7:30'] },
   murder: { name: 'Murder Mystery', goal: 'Descubra quem é o assassino. Há 1 assassino, 1 detetive e inocentes.', tips: ['Assassino: clique para esfaquear de perto. Detetive/quem tem pistola: clique para atirar', 'Cuidado: atirar num inocente mata você também', 'Inocentes: junte 10 moedas para ganhar uma pistola; se o detetive morrer, pegue a pistola do chão'] },
   oneblock: { name: 'One Block', goal: 'Quebre o bloco mágico para avançar pelas 5 fases e construir sua ilha.', tips: ['Clique esquerdo quebra o bloco mágico; clique direito coloca blocos', 'A cada 15 quebras vem um tesouro: blocos, velocidade ou moedas', 'Chegue a 240 quebras para vencer; todos na sala jogam juntos'] },
-  stealpet: { name: 'Steal a Pet', goal: 'Compre pets, guarde na base para render moedas e roube os dos outros.', tips: ['E perto da esteira ou das bancas compra pets; P abre pets, coleção, renascimento e capas', 'Segure E perto do pet de outro jogador para roubar; leve até a sua base', 'L tranca a base, B volta para ela; armadilhas atordoam ladrões'] },
+  stealpet: { name: 'Steal a Pet', goal: 'Compre pets, guarde na base para render moedas e roube os dos outros.', tips: ['E perto da esteira ou das bancas compra pets; P abre pets, coleção, renascimento e capas', 'Segure E perto do pet de outro jogador para roubar; leve até a sua base', 'pise no botão vermelho da sua base para trancá-la; B volta para ela; armadilhas atordoam ladrões'] },
 };
 function renderHelp() {
   $('helpList').innerHTML = Object.entries(HOWTO).map(([id, h]) => `<div class="helpc"><b>${h.name}</b><p>${h.goal}</p><ul>${h.tips.map((t) => `<li>${t}</li>`).join('')}</ul></div>`).join('') + '<div class="helpc"><b>Controles gerais</b><ul><li>WASD mover, Espaço pular, mouse mirar, Esc abre o menu</li><li>V troca a câmera, Tab mostra o placar, Enter abre o chat</li><li>No celular: joystick à esquerda, arraste à direita para olhar e use os botões</li></ul></div>';
@@ -566,14 +566,14 @@ addEventListener('keydown', (e) => {
     return;
   }
   if (!G.inGame) return;
-  if (G.editor && /^(KeyE|KeyQ|KeyL|KeyP|KeyB|KeyR|Digit\d)$/.test(e.code)) return; // no editor essas teclas não fazem as ações do modo (E abre os blocos)
+  if (G.editor && /^(KeyE|KeyQ|KeyP|KeyB|KeyR|Digit\d)$/.test(e.code)) return; // no editor essas teclas não fazem as ações do modo (E abre os blocos)
   if (e.key === 'Enter') { e.preventDefault(); openChat(); return; }
   if (e.key === 'Tab') { e.preventDefault(); $('board').classList.remove('hidden'); renderBoard(); }
   if (e.code === 'KeyV') G.fp = !G.fp;
   if (e.code === 'KeyR' && G.levelId === 'obby' && !e.repeat) { G.room?.send('respawn', {}); toast('Voltando ao último checkpoint', 1500); }
   if (G.levelId !== 'bedwars' && G.levelId !== 'skywars' && !G.shopOpen && /^Digit[1-4]$/.test(e.code) && !e.repeat) { G.room?.send('emote', { id: Number(e.code.slice(5)) - 1 }); sfx.click(); }
   if ((G.levelId === 'bedwars' || G.levelId === 'skywars') && /^Digit[1-5]$/.test(e.code)) { G.slot = Number(e.code.slice(5)) - 1; sfx.click(); }
-  if (G.levelId === 'stealpet') { const me = G.room?.state.players.get(G.room.sessionId); if (me && !e.repeat && ['KeyE', 'KeyQ', 'KeyL', 'KeyP', 'KeyB'].includes(e.code)) SP.onKey(e.code, G.room, me); }
+  if (G.levelId === 'stealpet') { const me = G.room?.state.players.get(G.room.sessionId); if (me && !e.repeat && ['KeyE', 'KeyQ', 'KeyP', 'KeyB'].includes(e.code)) SP.onKey(e.code, G.room, me); }
   else if (e.code === 'KeyE') { if (G.levelId === 'skywars') { const { dir, eye } = aim(), b = raycast(G.world, eye, dir, 5); if (b && G.world.get(b.x, b.y, b.z) === BL.CHEST) G.room?.send('openChest', { x: b.x, y: b.y, z: b.z }); } else if (G.shopOpen) closeShop(); else if (nearOwnShopNow()) openShop(); }
   if (e.key === 'Escape' && G.shopOpen) closeShop();
   G.keys[e.code] = true;

@@ -783,7 +783,7 @@ export class StealPetRoom extends BaseRoom {
     this.onMessage('place', (c) => this.place(c));
     this.onMessage('drop', (c) => this.drop(c));
     this.onMessage('sell', (c, m) => this.sell(c, m));
-    this.onMessage('lock', (c) => this.lockBase(c));
+    this.onMessage('lock', () => {}); // a trava agora é o botão da base; clientes antigos que ainda mandam 'lock' são ignorados
     this.onMessage('home', (c) => { const p = this.playerOf(c); if (!p || p.plot < 0 || p.holding || !this.rate(c.sessionId, 'home', 1500)) return; this.teleport(c.sessionId, this.spawnFor(p)); }); // B: volta para a própria base (não vale carregando um pet)
     this.onMessage('rebirth', (c) => this.rebirth(c));
     this.onMessage('factory', (c) => this.buyFactory(c));
@@ -1128,7 +1128,7 @@ export class StealPetRoom extends BaseRoom {
     const cost = this.upgCost(p.upg); if (p.coins < cost) { c.send('deny', { text: `Melhorar a fábrica custa ${cost} moedas.` }); return; }
     p.coins -= cost; p.upg++; c.send('gear', { id: 'upg' });
   }
-  // ---- ladrão: se você está longe da base destrancada, ele aparece; volte para a base ou tranque (L) em 12 s ----
+  // ---- ladrão: se você está longe da base destrancada, ele aparece; volte para a base (B) ou tranque pisando no botão vermelho dela, em 12 s ----
   // Espantar rende um bônus de moedas; falhar custa um pouco de moedas (nunca o pet).
   updateThieves(dt) {
     this.thiefIn = (this.thiefIn ?? (process.env.THIEF_NOW ? 3 : 90 * (0.7 + Math.random() * 0.6))) - dt;
@@ -1148,6 +1148,16 @@ export class StealPetRoom extends BaseRoom {
     const [id, p] = cands[Math.floor(Math.random() * cands.length)], t = { left: 12, loss: Math.round(p.income * 15), gain: Math.round(p.income * 30) + 50 };
     this.thieves.set(id, t); this.clients.find((c) => c.sessionId === id)?.send('thief', { secs: t.left, loss: t.loss, gain: t.gain });
     return true;
+  }
+  // pisar no botão vermelho do fundo da base a tranca (só ao ENTRAR no botão; custo e recarga como antes)
+  updateLockButtons() {
+    this.onLockBtn ||= new Set();
+    this.state.players.forEach((p, id) => {
+      const pl = p.plot >= 0 ? this.plotOf(p) : null, b = pl?.lockBtn;
+      const on = !!b && Math.abs(p.x - b.x) < 0.7 && Math.abs(p.z - b.z) < 0.7 && Math.abs(p.y - b.y) < 0.5;
+      if (on && !this.onLockBtn.has(id)) { this.onLockBtn.add(id); const c = this.clients.find((q) => q.sessionId === id); if (c) this.lockBase(c); }
+      else if (!on) this.onLockBtn.delete(id);
+    });
   }
   lockBase(c) {
     const p = this.playerOf(c); if (!p) return;
@@ -1192,7 +1202,7 @@ export class StealPetRoom extends BaseRoom {
     }
     this.saveAcc += dt; if (this.saveAcc > 20) { this.saveAcc = 0; this.tokens.forEach((t, sid) => this.snapshot(sid)); }
     if (!this.state.crateOn && this.state.players.size > 0) { this.crateIn -= dt; if (this.crateIn <= 0) this.spawnCrate(); }
-    this.checkTraps(); this.updateThieves(dt);
+    this.checkTraps(); this.updateLockButtons(); this.updateThieves(dt);
     // esteira de pets
     this.divineIn = (this.divineIn ?? (process.env.DIVINE_NOW ? 5 : SP.divine.every * (0.6 + Math.random() * 0.5))) - dt;
     if (this.divineIn <= 0 && this.state.players.size > 0) { this.spawnDivine(); this.divineIn = SP.divine.every * (0.8 + Math.random() * 0.5); }

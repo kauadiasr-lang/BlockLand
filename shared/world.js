@@ -376,7 +376,8 @@ export function buildPetWorld() {
     }
     const slots = [];
     zs.forEach((zz) => xs.forEach((xx) => { w.set(cx + xx, top - 1, cz + zz, zz === 0 ? B.GOLD : B.WOOL_WHITE); slots.push({ x: cx + xx + 0.5, y: top, z: cz + zz + 0.5 }); }));
-    meta.plots.push({ i, cx, cz, fx, fz, block: PLOT_BLOCKS[i], name: PLOT_NAMES[i], slots, spawn: { x: cx + fx * 4.5 + 0.5, y: top, z: cz + fz * 4.5 + 0.5 } });
+    w.set(cx - fx * 5, top - 1, cz, B.WOOL_RED); // botão de trancar: no fundo da base (lado oposto à abertura); pisar nele tranca
+    meta.plots.push({ i, cx, cz, fx, fz, lockBtn: { x: cx - fx * 5 + 0.5, y: top, z: cz + 0.5 }, block: PLOT_BLOCKS[i], name: PLOT_NAMES[i], slots, spawn: { x: cx + fx * 4.5 + 0.5, y: top, z: cz + fz * 4.5 + 0.5 } });
   });
   // bancas de ovos (11 biomas) ao longo da esteira, dos dois lados, entre as ruas das casas
   [-34, -23, -18, -13, -5, 0, 5, 13, 18, 23, 34].forEach((ez, k) => {

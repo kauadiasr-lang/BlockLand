@@ -17,7 +17,7 @@ export function createStealPet(ctx) {
 
   function reset() {
     S.pets.forEach((e) => S.group.remove(e.obj)); S.pets.clear(); S.offers.forEach((e) => scene.remove(e.obj)); S.offers.clear(); (S.dying || []).forEach((q) => scene.remove(q.obj)); S.dying = []; S.belt = null;
-    S.group.clear(); S.board = null; S.eggs = []; S.plotLabels = []; S.hold = null; S.target = null; S.near = null; closePanel();
+    S.group.clear(); S.board = null; S.eggs = []; S.plotLabels = []; S.lockCaps = []; S.hold = null; S.target = null; S.near = null; closePanel();
     $('holdbar').classList.add('hidden'); $('hatch').classList.add('hidden');
     setEvent('');
   }
@@ -61,6 +61,10 @@ export function createStealPet(ctx) {
     meta.plots.forEach((p) => {
       const dome = new THREE.Mesh(new THREE.BoxGeometry(15.4, 6, 15.4), new THREE.MeshBasicMaterial({ color: 0xff3b50, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false })); dome.position.set(p.cx + 0.5, meta.top + 2.5, p.cz + 0.5); dome.visible = false; S.group.add(dome);
       const locks = []; p.slots.slice(10).forEach((s) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7), new THREE.MeshBasicMaterial({ color: 0x1b1030, transparent: true, opacity: 0.62, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(s.x, s.y + 0.03, s.z); S.group.add(m); locks.push(m); });
+      { const lb = p.lockBtn; if (lb) { // botão de trancar: base vermelha + botão que afunda ao pisar
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.7, 0.12, 20), new THREE.MeshLambertMaterial({ color: 0x3a3f4a })); base.position.set(lb.x, lb.y + 0.06, lb.z); S.group.add(base);
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.5, 0.16, 20), new THREE.MeshBasicMaterial({ color: 0xff3b50 })); cap.position.set(lb.x, lb.y + 0.2, lb.z); S.group.add(cap);
+        const lab = labelSprite('TRANCAR', { size: 0.36, color: '#ff9aa6', depth: true }); lab.position.set(lb.x, lb.y + 1.1, lb.z); S.group.add(lab); (S.lockCaps ||= []).push({ cap, lb }); } }
       const sp = { sprite: null, text: '', dome, locks }; sp.pos = new THREE.Vector3(p.cx + 0.5, meta.top + 4.2, p.cz + 0.5); S.plotLabels.push(sp);
     });
   }
@@ -154,7 +158,7 @@ export function createStealPet(ctx) {
     room.onMessage('tradeState', (m) => { S.trade = m; openTrade(room); });
     room.onMessage('tradeEnd', (m) => { toast(`Troca encerrada: ${m.why}`, 3200); closeTrade(); });
     room.onMessage('tradeDone', () => { banner('Troca concluída!', 2200); sfx.win(); closeTrade(); });
-    room.onMessage('thief', (m) => { banner('👻 Ladrão na sua base!', 2600); toast(`Volte para a base (B) ou tranque (L) em ${m.secs}s, senão perde ${fmt(m.loss)} moedas`, m.secs * 1000); sfx.event(); });
+    room.onMessage('thief', (m) => { banner('👻 Ladrão na sua base!', 2600); toast(`Volte para a base (B) e pise no botão vermelho para trancar, em ${m.secs}s, senão perde ${fmt(m.loss)} moedas`, m.secs * 1000); sfx.event(); });
     room.onMessage('thiefEnd', (m) => { if (m.won) { toast(`Você espantou o ladrão! +${fmt(m.gain)} moedas`, 3500); sfx.win(); } else { toast(`O ladrão fugiu com ${fmt(m.loss)} moedas`, 3500); } });
     room.onMessage('rareOffer', (m) => { banner(`${m.rarity >= 6 ? '★ SECRETO' : 'Mítico'} na esteira: ${m.name}`, 2800); toast(`Custa ${fmt(m.price)} moedas — corra!`, 4500); sfx.event(); });
     room.onMessage('divine', (m) => { banner(`★ Oferta DIVINA: ${m.name} ★`, 3600); toast(`Na esteira por ${fmt(m.price)} moedas — corra!`, 6000); sfx.event(); setTimeout(() => sfx.win(), 500); });
@@ -277,7 +281,6 @@ export function createStealPet(ctx) {
       const off = nearestOffer(room); if (off) { room.send('buyOffer', { id: off.id }); return; }
       const egg = nearestEgg(); if (egg) room.send('buyEgg', { biome: egg.b.id });
     } else if (code === 'KeyQ') { if (me.holding) room.send('drop', {}); }
-    else if (code === 'KeyL') room.send('lock', {});
     else if (code === 'KeyB') { if (me.holding) toast('Solte ou guarde o pet antes de voltar à base', 1800); else room.send('home', {}); }
     else if (code === 'KeyP') togglePanel(room);
   }
@@ -346,7 +349,7 @@ export function createStealPet(ctx) {
     });
     if (!list.length) html += '<div class="empty">Você ainda não tem pets. Compre um ovo na praça (E)!</div>';
     html += `</div>`;
-    html += `<div class="prow2"><button class="chip" id="cheapBtn" title="Vende pets comuns e incomuns sem mutação e sem estrela">Vender comuns</button><button class="chip" id="lockBtn">Trancar base (L)</button><button class="chip" id="pclose">Fechar (P)</button></div>`;
+    html += `<div class="prow2"><button class="chip" id="cheapBtn" title="Vende pets comuns e incomuns sem mutação e sem estrela">Vender comuns</button><button class="chip" id="pclose">Fechar (P)</button></div>`;
     el.innerHTML = html;
     el.querySelector('#upgBtn')?.addEventListener('click', () => { room.send('factory', {}); setTimeout(() => renderPanel(room), 250); });
     el.querySelector('#cheapBtn')?.addEventListener('click', () => { room.send('sellCheap', {}); setTimeout(() => renderPanel(room), 250); });
@@ -354,7 +357,6 @@ export function createStealPet(ctx) {
     el.querySelectorAll('[data-fuse]').forEach((b) => (b.onclick = () => { room.send('fuse', { id: b.dataset.fuse }); setTimeout(() => renderPanel(room), 250); }));
     el.querySelectorAll('[data-sell]').forEach((b) => (b.onclick = () => { const q = room.state.pets.get(b.dataset.sell); if (q && (PETS[q.type].rarity >= 4 || q.mut >= 2) && b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Confirmar venda?'; b.style.background = '#d93a3a'; setTimeout(() => { if (b.isConnected) { b.dataset.armed = ''; renderPanel(room); } }, 3000); return; } room.send('sell', { id: b.dataset.sell }); setTimeout(() => renderPanel(room), 200); }));
     el.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => { S.tab = b.dataset.tab; renderPanel(room); }));
-    el.querySelector('#lockBtn').onclick = () => room.send('lock', {});
     el.querySelector('#rebBtn').onclick = () => { room.send('rebirth', {}); setTimeout(() => renderPanel(room), 250); };
     el.querySelectorAll('[data-gear]').forEach((b) => (b.onclick = () => { room.send(b.dataset.gear === 'trap' ? 'trap' : 'gear', b.dataset.gear === 'trap' ? {} : { id: b.dataset.gear }); setTimeout(() => renderPanel(room), 250); }));
     el.querySelector('#pclose').onclick = closePanel;
@@ -374,7 +376,7 @@ export function createStealPet(ctx) {
   function tips() {
     let seen = false; try { seen = localStorage.getItem('sp_tips') === '1'; localStorage.setItem('sp_tips', '1'); } catch { /* ignora */ }
     if (seen) return;
-    [['Compre pets na esteira do centro (E) ou choque ovos nas bancas', 1500], ['Leve o pet até a sua base: ele rende moedas sozinho!', 7000], ['P abre seus pets, renascimento e capas · L tranca a base', 13000], ['Cuidado: outros jogadores podem roubar seus pets (segure E)', 19000]].forEach(([t, ms]) => setTimeout(() => { if (G.levelId === 'stealpet') toast(t, 5200); }, ms)); // não mostra dicas do Steal a Pet depois de trocar de modo
+    [['Compre pets na esteira do centro (E) ou choque ovos nas bancas', 1500], ['Leve o pet até a sua base: ele rende moedas sozinho!', 7000], ['P abre seus pets, renascimento e capas · botão vermelho da base tranca', 13000], ['Cuidado: outros jogadores podem roubar seus pets (segure E)', 19000]].forEach(([t, ms]) => setTimeout(() => { if (G.levelId === 'stealpet') toast(t, 5200); }, ms)); // não mostra dicas do Steal a Pet depois de trocar de modo
   }
   const dexBiomesOf = (q) => (q.dex && q.dex.length === PETS.length ? BIOMES.filter((b) => b.pets.every((t) => q.dex[t] === '1')).length : 0);
   // cartão de inspeção: aponte a mira para um pet (da base ou da esteira) para ver os detalhes
@@ -408,6 +410,7 @@ export function createStealPet(ctx) {
     if (S.crate) { const st = room.state, on = st.crateOn === 1; S.crate.g.visible = on; if (on) { S.crate.g.position.set(st.crateX, G.meta.top + 0.1, st.crateZ); S.crate.box.rotation.y += dt * 1.4; S.crate.box.position.y = 0.7 + Math.sin(clock * 3) * 0.12; S.crate.star.rotation.y += dt * 3; } }
     updateEvent(dt, clock, room);
     updatePets(dt, room); updateOffers(dt, room);
+    S.lockCaps?.forEach(({ cap, lb }) => { const on = Math.abs(G.body.x - lb.x) < 0.7 && Math.abs(G.body.z - lb.z) < 0.7 && Math.abs(G.body.y - lb.y) < 0.6; cap.position.y = lb.y + (on ? 0.1 : 0.2); }); // o botão afunda quando você pisa
     S.eggs.forEach((e, i) => { e.egg.rotation.y += dt * 1.2; e.egg.position.y = e.e.y + 0.12 + Math.sin(clock * 2 + i) * 0.07; });
     S.group.children.forEach((o) => { if (o.isSprite && o.userData.egg) o.visible = Math.hypot(G.body.x - o.position.x, G.body.z - o.position.z) > 3.4; });
     // rótulos das bases
@@ -438,7 +441,7 @@ export function createStealPet(ctx) {
             if (S.hold.t >= need) { room.send('steal', { id: tp.id }); S.hold = null; S.holdDone = true; }
           } else msg = `Segure <kbd>E</kbd> Roubar ${nm} de ${esc(tp.owner.name)}`;
         }
-      } else if (inOwnPlot(room, me)) msg = '<kbd>P</kbd> Meus pets · <kbd>L</kbd> Trancar a base · <kbd>B</kbd> Voltar';
+      } else if (inOwnPlot(room, me)) msg = '<kbd>P</kbd> Meus pets · Botão vermelho tranca a base · <kbd>B</kbd> Voltar';
     }
     if (!G.keys.KeyE) { S.hold = null; S.holdDone = false; }
     if (bar === null) S.hold = null;
