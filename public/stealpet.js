@@ -459,7 +459,10 @@ export function createStealPet(ctx) {
     const qh = qs.map(([nm, pr, goal, rw]) => `<div class="qrow"><span>${esc(nm)}</span><i><u style="width:${Math.min(100, (pr / goal) * 100).toFixed(0)}%"></u></i><small>${fmt(pr)}/${fmt(goal)} · +${fmt(rw)}</small></div>`).join('');
     const rk = `<div class="bwhead" style="font-size:18px">RANKING</div>${rows}<div class="bwhead mhead" style="font-size:18px;margin-top:8px">MISSÕES</div>${qh}`; if (S.rankHtml !== rk) { S.rankHtml = rk; $('teamsBar').innerHTML = rk; }
     const arrow = $('thiefArrow'), th = me.stolenBy;
-    if (th) { const hp = holderPos(room, th); if (hp) { const ang = Math.atan2(-(hp.x - G.body.x), -(hp.z - G.body.z)) - G.yaw; arrow.classList.remove('hidden'); arrow.firstElementChild.style.transform = `rotate(${(-ang * 180 / Math.PI).toFixed(0)}deg)`; } } else arrow.classList.add('hidden');
+    let tgt = null, tlabel = ''; // seta: aponta para o ladrão que levou o seu pet; senão, para a sua base enquanto você carrega um pet roubado
+    if (th) { const hp = holderPos(room, th); if (hp) { tgt = hp; tlabel = 'LADRÃO!'; } }
+    else if (me.holding && me.plot >= 0) { const pl = G.meta.plots[me.plot]; if (pl) { tgt = { x: pl.cx + 0.5, z: pl.cz + 0.5 }; tlabel = 'SUA BASE'; } }
+    if (tgt) { const ang = Math.atan2(-(tgt.x - G.body.x), -(tgt.z - G.body.z)) - G.yaw; arrow.classList.remove('hidden'); arrow.firstElementChild.style.transform = `rotate(${(-ang * 180 / Math.PI).toFixed(0)}deg)`; const lb = arrow.querySelector('b'); if (lb && lb.textContent !== tlabel) lb.textContent = tlabel; } else arrow.classList.add('hidden');
     const ownedN = [...room.state.pets.values()].filter((p) => p.owner === room.sessionId).length;
     return { txt: 'Steal a Pet', sub: me.holding ? 'Você está carregando um pet! Corra para a sua base!' : `Pets: ${ownedN}/${10 + (me.rebirths >= 1 ? 5 : 0)}` };
   }
