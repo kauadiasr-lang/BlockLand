@@ -207,7 +207,7 @@ export class BaseRoom extends Room {
       }
       if (!p.alive) return;
       if (p.boost > 0) p.boost = Math.max(0, p.boost - dt); if (p.cloak > 0) p.cloak = Math.max(0, p.cloak - dt); if (p.luck > 0) p.luck = Math.max(0, p.luck - dt);
-      b.spd = p.boost > 0 ? 1.6 : 1;
+      b.spd = (p.boost > 0 ? 1.6 : 1) * (p.holding ? 0.85 : 1); // carregando um pet roubado: um pouco mais lento (o cliente usa a mesma conta)
       // novo toque de pulo = contador do cliente mudou desde o último tick (não depende de pegar o instante exato)
       const press = b.jc !== undefined && inp.jc !== undefined && inp.jc !== b.jc; if (inp.jc !== undefined) b.jc = inp.jc;
       advance(b, press ? { ...inp, press: true } : inp, dt, this.world, boxes);

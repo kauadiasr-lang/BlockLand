@@ -674,7 +674,7 @@ function frame(now) {
     const inp = G.inGame && !G.chatOpen && !G.shopOpen && !(room.state.players.get(room.sessionId)?.stun > 0) ? readInput() : { mx: 0, mz: 0, jump: false, down: false };
     const flying = !!(me && me.spectator), frozen = !!(me && !me.alive && !me.spectator); // voando (espectador/editor) é previsto aqui; morto esperando renascer só segue o servidor
 
-    G.body.spd = me && me.boost > 0 ? 1.6 : 1;
+    G.body.spd = (me && me.boost > 0 ? 1.6 : 1) * (me && me.holding ? 0.85 : 1);
     const bd = G.body, press = G.jc !== G.jcSeen; G.jcSeen = G.jc;
     if (G.wasFlying && !flying) { bd.hx = bd.hz = bd.vy = 0; } G.wasFlying = flying; // ao parar de voar, começa do repouso
     if (frozen) { bd.acc = 0; bd.px = bd.x; bd.py = bd.y; bd.pz = bd.z; }

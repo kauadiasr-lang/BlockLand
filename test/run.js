@@ -611,6 +611,8 @@ try {
       let dn = ''; P1.onMessage('deny', (m) => { dn = m.text; });
       if (free >= 0) { const c0 = sp1.coins; P1.send('buyOffer', { id: oid }); await until(() => rm.state.pets.size === n0 + 1 || dn, 3000, 'compra na esteira ' + dn); assert.ok(!dn, 'negado: ' + dn); assert.ok(sp1.coins >= c0 - o.price && sp1.coins < c0 - o.price + 5e6, 'preço cobrado (missões podem pagar bônus)'); assert.ok(!rm.state.offers.get(oid), 'oferta some ao comprar'); }
       await until(() => rm.state.offers.size >= 0, 100);
+      // carregando um pet roubado a velocidade cai para 85%
+      { const me = rm.state.players.get(P1.sessionId); me.holding = '1'; await wait(250); assert.equal(rm.bodies.get(P1.sessionId).spd, 0.85, 'carregando pet: 85% da velocidade'); me.holding = ''; await wait(250); assert.equal(rm.bodies.get(P1.sessionId).spd, 1, 'sem pet: velocidade normal'); }
       // tecla B: volta à própria base (não vale carregando um pet)
       { const me = rm.state.players.get(P1.sessionId), sp = rm.spawnFor(me); rm.teleport(P1.sessionId, { x: 20, y: 10, z: 20 }); await wait(200); me.holding = '';
         P1.send('home', {}); await until(() => Math.hypot(me.x - sp.x, me.z - sp.z) < 1.5, 3000, 'B volta à base');
