@@ -611,6 +611,10 @@ try {
       let dn = ''; P1.onMessage('deny', (m) => { dn = m.text; });
       if (free >= 0) { const c0 = sp1.coins; P1.send('buyOffer', { id: oid }); await until(() => rm.state.pets.size === n0 + 1 || dn, 3000, 'compra na esteira ' + dn); assert.ok(!dn, 'negado: ' + dn); assert.ok(sp1.coins >= c0 - o.price && sp1.coins < c0 - o.price + 5e6, 'preço cobrado (missões podem pagar bônus)'); assert.ok(!rm.state.offers.get(oid), 'oferta some ao comprar'); }
       await until(() => rm.state.offers.size >= 0, 100);
+      // pet mítico/secreto na esteira é anunciado no chat
+      { const msgs = []; P1.onMessage('chat', (m) => msgs.push(m.text)); let hit = null;
+        for (let k = 0; k < 6000 && !hit; k++) { rm.state.offers.clear(); rm.spawnOffer(); const q = [...rm.state.offers.values()][0]; if (PETS[q.type].rarity >= 5) hit = q; }
+        assert.ok(hit, 'sorteou um mítico/secreto em 6000 ofertas'); await until(() => msgs.some((t) => t.includes('na esteira:')), 3000, 'aviso de pet raro na esteira'); rm.state.offers.clear(); }
       // oferta divina
       let dv = null; P1.onMessage('divine', (m) => (dv = m)); rm.spawnDivine(); await until(() => dv, 3000, 'anúncio da oferta divina');
       const [did, dof] = [...rm.state.offers.entries()].find(([, q]) => q.big === 1); assert.ok(dof.price > 0 && dof.mut >= 1 && dof.size >= 1, 'oferta divina é grande e mutante');

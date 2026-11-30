@@ -942,6 +942,7 @@ export class StealPetRoom extends BaseRoom {
     const r = rollEgg(bi, Math.random, ev ? ev.mut : null), o = new Offer();
     Object.assign(o, { type: r.type, size: r.size, mut: r.mut, born: this.roomTime, price: Math.max(40, Math.round(petIncome(r.type, r.size, r.mut) * SP.belt.priceMul)) });
     this.state.offers.set(String(this.nextOffer++), o);
+    if (PETS[o.type].rarity >= 5) this.broadcast('chat', { from: '*', text: `${RARITIES[PETS[o.type].rarity].name} na esteira: ${MUTATIONS[o.mut].name ? MUTATIONS[o.mut].name + ' ' : ''}${PETS[o.type].name}! Corra para pegar!` }); // mítico e secreto são anunciados
   }
   // oferta DIVINA: um pet dos 3 últimos biomas, grande, com preço alto; dura mais tempo e é anunciada para todos
   spawnDivine() {
