@@ -119,6 +119,7 @@ export function createStealPet(ctx) {
     const t = G.serverTime();
     S.offers.forEach((e) => {
       const [x, z] = offerPos(e.o, t), y = G.meta.top + 0.15 + Math.sin(S.clock * 3 + e.o.born) * 0.05;
+      e.obj.scale.setScalar(Math.min(1, Math.max(0.05, (t - e.o.born) / 0.45))); // nasce no portal de entrada crescendo
       e.obj.position.set(x, y, z); e.obj.rotation.y = 0; // andam para +z (do portal de entrada para o de saída)
       const d = e.obj.position.distanceTo(ctx.camera.position); e.obj.visible = d < 60; e.label.visible = e.price.visible = d < 18;
       [e.label, e.price].forEach((sp) => { sp.scale.setScalar(0.96 * Math.min(1.5, Math.max(0.55, d / 8))); sp.scale.y = sp.scale.x / 4; });
