@@ -296,3 +296,8 @@ O tronco usava uma única textura nas 6 faces: o bolso e os cordões do moletom,
 - **Macacão**: peitilho com bolso na frente; **alças cruzadas** nas costas, sem bolso.
 - **Camiseta lisa e listrada** (simétricas) continuam iguais em volta.
 Há teste automático no `npm run e2e` (frente ≠ costas e frente ≠ lateral nos 4 modelos não simétricos).
+
+## Steal a Pet: avisos e efeitos na esteira
+- Pet **Mítico** ou **Secreto** na esteira é anunciado no chat e com banner e som para todos da sala; ganha um feixe de luz na cor da raridade. Pets a partir de Épico ganham um aro na cor da raridade.
+- O preço de cada pet fica dourado se você pode pagar e vermelho se faltam moedas.
+- O pet nasce crescendo no portal de entrada e encolhe ao chegar ao portal de saída.
