@@ -338,7 +338,7 @@ function buildUpright(rig) {
 }
 
 function buildBlob(rig) {
-  const o = rig.o, body = new THREE.Group(); rig.root.add(body);
+  const { def } = rig, o = rig.o, body = new THREE.Group(); rig.root.add(body);
   const g = ell(0.5, 0.46, 0.5, 36); // gota achatada embaixo
   const pos = g.attributes.position; for (let i = 0; i < pos.count; i++) { if (pos.getY(i) < 0) pos.setY(i, pos.getY(i) * 0.55); } g.computeVertexNormals();
   const b = rig.add(body, g, o.galaxy || o.stars ? rig.mBody : rig.mBody, [0, 0.3, 0]);

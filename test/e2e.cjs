@@ -14,6 +14,9 @@ const port = 2688;
     p.on('pageerror', (e) => errs.push('PAGEERR ' + e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 160)); });
     await p.goto(`http://localhost:${port}/`); await p.waitForTimeout(2500);
     await p.fill('#nameIn', 'Teste');
+    // modelos de pets: todos os tipos e mutações precisam ser construídos sem exceção (pega referência a variável removida, etc.)
+    const petBad = await p.evaluate(async () => { const M = await import('/petmodels.js'), P = await import('/shared/pets.js'), bad = []; for (let i = 0; i < P.PETS.length; i++) for (const mut of [0, 1, 2]) { try { if (!M.makePet(i, { mut })) bad.push(`${i}:${mut} vazio`); } catch (e) { bad.push(`${i}:${mut} ${e.message}`); } } return bad; });
+    if (petBad.length) errs.push('pets que não constroem: ' + petBad.slice(0, 6).join('; '));
     // texturas: blocos opacos não podem ter pixels transparentes (buracos); só vidro, flores, mato e folhagem são vazados de propósito
     const holes = await p.evaluate(async () => {
       const T = await import('/textures.js'), BL = await import('/shared/blocks.js'), c = T.makeAtlas().image, g = c.getContext('2d');
