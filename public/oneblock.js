@@ -50,8 +50,11 @@ export function createOneBlock(ctx) {
 
   // ---- mensagens do servidor ----
   function gotPopup(id, n) {
-    const box = $('obGot'); if (!box) return; const d = document.createElement('div'); d.className = 'gotrow'; d.innerHTML = `<img src="${iconOf(id)}" alt=""><b>+${n}</b> ${esc(itemName(id))}`; box.appendChild(d);
-    while (box.children.length > 5) box.firstChild.remove(); setTimeout(() => d.remove(), 2600);
+    const box = $('obGot'); if (!box) return;
+    const old = [...box.children].find((c) => c.dataset.id === String(id)); // mesmo item em sequência: soma na mesma linha em vez de empilhar várias
+    if (old) { const tot = Number(old.dataset.n) + n; old.dataset.n = tot; old.querySelector('b').textContent = `+${tot}`; clearTimeout(old._t); old._t = setTimeout(() => old.remove(), 2400); return; }
+    const d = document.createElement('div'); d.className = 'gotrow'; d.dataset.id = id; d.dataset.n = n; d.innerHTML = `<img src="${iconOf(id)}" alt=""><b>+${n}</b> ${esc(itemName(id))}`; box.appendChild(d);
+    while (box.children.length > 4) box.firstChild.remove(); d._t = setTimeout(() => d.remove(), 2400);
   }
   function attach(room) {
     room.onMessage('got', (m) => { gotPopup(m.id, m.n); sfx.coin(); });
@@ -127,21 +130,32 @@ export function createOneBlock(ctx) {
   const onWheel = (dy, room) => select(room, (G.obSel + (dy > 0 ? 1 : HOTBAR - 1)) % HOTBAR);
 
   // ---- inventário (E ou I): clicar num item o leva para o slot selecionado da hotbar ----
-  function closeInv(room) { if (!S.invOpen) return; S.invOpen = false; G.shopOpen = false; if (S.mode === 'furnace') G.room?.send('uiClose'); S.mode = ''; S.furn = null; $('obInv')?.classList.add('hidden'); }
-  function openInv(room) { S.invSig = null; S.invOpen = true; G.shopOpen = true; G.keys = {}; document.exitPointerLock?.(); renderInv(room); $('obInv').classList.remove('hidden'); }
+  function closeInv(room) { if (!S.invOpen) return; document.body.classList.remove('obpanel'); S.invOpen = false; G.shopOpen = false; if (S.mode === 'furnace') G.room?.send('uiClose'); S.mode = ''; S.furn = null; $('obInv')?.classList.add('hidden'); }
+  function openInv(room) { document.body.classList.add('obpanel'); S.invSig = null; S.invOpen = true; G.shopOpen = true; G.keys = {}; document.exitPointerLock?.(); renderInv(room); $('obInv').classList.remove('hidden'); }
   function toggleInv(room) { if (S.invOpen) { closeInv(); return; } S.mode = ''; openInv(room); }
   const nearTable = (me) => { const w = G.world; if (!w || !me) return false; const cx = Math.floor(me.x), cy = Math.floor(me.y), cz = Math.floor(me.z); for (let x = cx - 5; x <= cx + 5; x++) for (let y = cy - 3; y <= cy + 3; y++) for (let z = cz - 5; z <= cz + 5; z++) if (w.get(x, y, z) === B.CRAFTING) return true; return false; };
   const cell = (id, n, extra = '') => `<div class="obitem ${extra}" title="${esc(itemName(id))}"><img src="${iconOf(id)}" alt=""><small>${n}</small></div>`;
+  const HAMMER = '<svg class="hammer" viewBox="0 0 12 12" width="13" height="13" aria-hidden="true"><path d="M1 1h7v3H6v1l-1 1v5H3V6L2 5V4H1z" fill="currentColor"/></svg>';
+  const catOf = (r) => (/^(pickaxe|axe|shovel|sword|hoe)_/.test(r.id) ? 'Ferramentas' : ['planks', 'sticks', 'crafting', 'torch_coal', 'torch_charcoal'].includes(r.id) ? 'Básico' : r.id === 'bread' ? 'Comida' : 'Construção');
   function renderInv(room) {
     const me = room.state.players.get(room.sessionId), el = $('obInv'); if (!me || !el) return; const list = parseInv(me.inv), have = (id) => list.find((e) => e.id === id)?.n || 0, table = nearTable(me);
-    let html = `<div class="obtitle">Inventário <small>(clique para levar ao slot ${G.obSel + 1} da hotbar · E fecha)</small></div><div class="obgrid">${list.map((it, i) => `<div class="obitem ${i < HOTBAR ? 'hot' : ''}" data-id="${it.id}" title="${esc(itemName(it.id))}"><img src="${iconOf(it.id)}" alt=""><small>${it.n}</small></div>`).join('') || '<div class="obempty">Vazio. Quebre o bloco mágico!</div>'}</div>`;
+    const sec = (t, note = '') => `<div class="obsec"><span>${t}</span>${note ? `<small>${note}</small>` : ''}</div>`;
+    let html = `<div class="obhead"><div class="obtitle">Inventário</div><div class="obhint" id="obHint">Clique num item para levá-lo ao slot ${G.obSel + 1} da barra · E fecha</div></div>`;
+    html += `<div class="obgrid">${list.map((it, i) => `<div class="obitem ${i < HOTBAR ? 'hot' : ''}" data-id="${it.id}" data-hint="${esc(itemName(it.id))} ×${it.n}"><img src="${iconOf(it.id)}" alt=""><small>${it.n}</small></div>`).join('') || '<div class="obempty">Nada por aqui ainda. Quebre o bloco mágico.</div>'}</div>`;
     if (S.mode === 'furnace') {
       const f = S.furn, can = SMELT.filter((r) => have(r.in) > 0);
-      html += `<div class="obtitle sub">Fornalha <small>${f ? `combustível ${f.fuel} · ${f.q.reduce((a, e) => a + e.n, 0)} na fila (${SMELT_TIME}s cada)` : '...'}</small></div><div class="obcraft">${can.map((r) => `<button class="obrec" data-smelt="${r.in}">${cell(r.in, have(r.in))}<span>→</span>${cell(r.out, 1)}<em>Fundir</em></button>`).join('') || '<div class="obempty">Nada para fundir no inventário (minério, areia, pedregulho, lenha, carne crua, batata).</div>'}</div>`;
+      html += sec('Fornalha', f ? `combustível ${f.fuel} · ${f.q.reduce((a, e) => a + e.n, 0)} na fila · ${SMELT_TIME}s cada` : '...');
+      html += `<div class="obcraft">${can.map((r) => `<button class="obrec" data-smelt="${r.in}" data-hint="Fundir ${esc(itemName(r.in))} em ${esc(itemName(r.out))} (Shift = 16)">${cell(r.in, have(r.in))}<span>→</span>${cell(r.out, 1)}</button>`).join('') || '<div class="obempty">Nada para fundir: minério, areia, pedregulho, lenha, carne crua ou batata.</div>'}</div>`;
       const out = f ? Object.entries(f.out) : []; if (out.length) html += `<button class="obrec take" data-collect="1">Coletar: ${out.map(([id, n]) => `${esc(itemName(Number(id)))} ×${n}`).join(', ')}</button>`;
     }
-    html += `<div class="obtitle sub">Criar <small>${table ? '🔨 bancada por perto' : 'receitas com 🔨 pedem uma bancada de trabalho a até 5 blocos'}</small></div><div class="obcraft">${RECIPES.map((r) => ({ r, ok: r.in.every(([it, k]) => have(it) >= k), locked: r.table && !table })).sort((a, b) => (b.ok && !b.locked) - (a.ok && !a.locked)).map(({ r, ok, locked }) => `<button class="obrec ${ok && !locked ? 'ok' : 'no'}" data-craft="${r.id}" title="${esc(itemName(r.out[0]))} ×${r.out[1]}: ${esc(r.in.map(([it, k]) => `${k} ${itemName(it)} (${have(it)})`).join(' + '))}${locked ? ' · precisa de bancada' : ''}">${r.in.map(([it, k]) => cell(it, k)).join('<span>+</span>')}<span>→</span>${cell(r.out[0], r.out[1], 'res')}${r.table ? '<b>🔨</b>' : ''}</button>`).join('')}</div>`;
+    html += sec('Criar', table ? `${HAMMER} bancada por perto` : `receitas com ${HAMMER} pedem uma bancada a até 5 blocos`);
+    const rec = RECIPES.map((r) => ({ r, ok: r.in.every(([it, k]) => have(it) >= k), locked: r.table && !table, cat: catOf(r) }));
+    for (const cat of ['Básico', 'Construção', 'Comida', 'Ferramentas']) {
+      const rows = rec.filter((x) => x.cat === cat).sort((a, b) => (b.ok && !b.locked) - (a.ok && !a.locked)); if (!rows.length) continue;
+      html += `<div class="obcat">${cat}</div><div class="obcraft">${rows.map(({ r, ok, locked }) => `<button class="obrec ${ok && !locked ? 'ok' : 'no'}" data-craft="${r.id}" data-hint="${esc(itemName(r.out[0]))} ×${r.out[1]}: ${esc(r.in.map(([it, k]) => `${k} ${itemName(it)} (você tem ${have(it)})`).join(' + '))}${locked ? ' · precisa de bancada' : ''}">${r.in.map(([it, k]) => cell(it, k)).join('<span>+</span>')}<span>→</span>${cell(r.out[0], r.out[1], 'res')}${r.table ? `<i class="need">${HAMMER}</i>` : ''}</button>`).join('')}</div>`;
+    }
     const keep = el.scrollTop; el.innerHTML = html; el.scrollTop = keep;
+    const hint = $('obHint'), idle = hint.textContent; el.querySelectorAll('[data-hint]').forEach((d) => { d.onmouseenter = () => { hint.textContent = d.dataset.hint; hint.classList.add('on'); }; d.onmouseleave = () => { hint.textContent = idle; hint.classList.remove('on'); }; });
     el.querySelectorAll('.obgrid .obitem').forEach((d) => (d.onclick = () => { room.send('invMove', { id: Number(d.dataset.id), to: G.obSel }); setTimeout(() => renderInv(room), 140); sfx.click(); }));
     el.querySelectorAll('[data-craft]').forEach((d) => (d.onclick = (e) => { room.send('craft', { id: d.dataset.craft, n: e.shiftKey ? 8 : 1 }); sfx.click(); setTimeout(() => S.invOpen && renderInv(room), 180); }));
     el.querySelectorAll('[data-smelt]').forEach((d) => (d.onclick = (e) => { room.send('smelt', { id: Number(d.dataset.smelt), n: e.shiftKey ? 16 : 1 }); sfx.click(); }));
@@ -179,7 +193,7 @@ export function createOneBlock(ctx) {
 
   // ---- interface ----
   function hud(room, me) {
-    const st = room.state, idx = phaseIdx(st.info), ph = OB_PHASES[idx], hour = Math.floor((st.tod * 24 + 6) % 24), min = Math.floor((st.tod * 24 * 60) % 60), clk = `${isNight(st.tod) ? '🌙' : '☀'} ${String(hour).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+    const st = room.state, idx = phaseIdx(st.info), ph = OB_PHASES[idx], hour = Math.floor((st.tod * 24 + 6) % 24), min = Math.floor((st.tod * 24 * 60) % 60), clk = `${isNight(st.tod) ? 'Noite' : 'Dia'} ${String(hour).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
     if (!me.alive) return { txt: 'Você morreu', sub: 'Reaparecendo... seus itens ficaram no chão onde você morreu' };
     let pileTxt = ''; { let best = null; room.state.piles.forEach((pl) => { if (pl.kind !== 'death') return; const d = Math.hypot(pl.x - me.x, pl.z - me.z); if (!best || d < best.d) best = { d, dx: pl.x - me.x, dz: pl.z - me.z, ttl: pl.ttl }; }); if (best && best.d > 3) { const dir = Math.abs(best.dx) > Math.abs(best.dz) * 2 ? (best.dx > 0 ? 'leste' : 'oeste') : Math.abs(best.dz) > Math.abs(best.dx) * 2 ? (best.dz > 0 ? 'sul' : 'norte') : `${best.dz > 0 ? 'sul' : 'norte'}-${best.dx > 0 ? 'leste' : 'oeste'}`; pileTxt = ` · itens caídos: ${Math.round(best.d)} m ao ${dir} (${Math.ceil(best.ttl / 60)} min)`; } }
     return { txt: `Fase ${idx + 1}/5: ${ph.name}`, sub: `${clk} · Quebras ${st.timer}${idx < 4 ? `/${ph.until}` : ''}${isNight(st.tod) ? ' · use tochas!' : ''}${pileTxt}` };
@@ -190,7 +204,12 @@ export function createOneBlock(ctx) {
     return `<div class="bwhead">ONE BLOCK</div><div class="qrow"><span>${idx >= 4 ? 'Fase final' : 'Próxima fase'}</span><i><u style="width:${pct.toFixed(0)}%"></u></i><small>${n}${idx < 4 ? `/${ph.until}` : ''}</small></div>${top}`;
   }
   // vida, fome e hotbar (usa os mesmos elementos do Bedwars)
+  function showSelName(room, me) {
+    const id = selId(me), el = $('obSelName'); if (!el || id === S.lastSel) return; S.lastSel = id;
+    if (!id) { el.classList.remove('on'); return; } el.textContent = itemName(id); el.classList.add('on'); clearTimeout(S.selT); S.selT = setTimeout(() => el.classList.remove('on'), 1700);
+  }
   function bars(room, me, setHtml) {
+    showSelName(room, me);
     const full = Math.floor(me.hp / 2), half = me.hp % 2 >= 1 ? 1 : 0; let h = '';
     for (let i = 0; i < 10; i++) h += `<img src="${heartIcon(i < full ? 'full' : i < full + half ? 'half' : 'empty')}" alt="">`;
     setHtml($('hearts'), 'hearts', h);

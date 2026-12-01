@@ -521,7 +521,7 @@ const MODES = [
   { id: 'hub', name: 'Hub', desc: 'Colete moedas, use emotes e entre nos portais', bg: '#3aa45a', on: true },
   { id: 'bedwars', name: 'Bedwars', desc: '4 ilhas, casas, esmeraldas e diamantes · treino com robôs', bg: '#c8443f', on: true, badge: 'POPULAR' },
   { id: 'stealpet', name: 'Steal a Pet', desc: 'Esteira de pets, renascimento, fusão, armadilhas e roubo', bg: '#d6659c', on: true, badge: 'UPDATE' },
-  { id: 'oneblock', name: 'One Block', desc: 'Bloco mágico com 5 fases, chefes, picareta evolutiva e uma ilha que cresce', bg: '#4aa84a', on: true, badge: 'NOVO' },
+  { id: 'oneblock', name: 'One Block', desc: 'Sobrevivência numa ilha de um bloco: quebre, construa, plante, fabrique e aguente a noite', bg: '#4aa84a', on: true, badge: 'NOVO' },
   { id: 'skywars', name: 'Skywars', desc: 'Abra baús, faça pontes e derrube todos no vazio · treino com robôs', bg: '#3fa0c8', on: true, badge: 'NOVO' },
   { id: 'murder', name: 'Murder Mystery', desc: 'Descubra o assassino antes que ele ache você · treino com robôs', bg: '#7a4bd6', on: true, badge: 'NOVO' },
   { id: 'obby', name: 'Corrida Obby', desc: 'Torre de 8 andares com temas que mudam de lugar a cada rodada', bg: '#3f7fd6', on: true, badge: 'UPDATE' },
