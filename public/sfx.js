@@ -39,5 +39,14 @@ export const sfx = {
   win: () => { [523, 659, 784, 1046].forEach((f, i) => tone(f, f, 0.22, 'square', 0.2, i * 0.16)); },
   lose: () => { [392, 330, 262].forEach((f, i) => tone(f, f * 0.9, 0.3, 'triangle', 0.25, i * 0.22)); },
   portal: () => { tone(300, 900, 0.5, 'sine', 0.25); tone(450, 1350, 0.5, 'sine', 0.18, 0.05); },
+  // voz de cada mob (0 vaca, 1 ovelha, 2 galinha, 3 zumbi, 4 estourão); kind 'hit' ao apanhar, 'die' ao morrer
+  mob: (type, kind = 'hit') => {
+    const k = kind === 'die' ? 0.6 : 1;
+    if (type === 0) tone(150, 95 * k, 0.32, 'sawtooth', 0.22);
+    else if (type === 1) { tone(420, 380, 0.12, 'triangle', 0.2); tone(400, 330 * k, 0.16, 'triangle', 0.18, 0.12); }
+    else if (type === 2) { tone(1100, 900, 0.05, 'square', 0.12); tone(1250, 800 * k, 0.07, 'square', 0.1, 0.07); }
+    else if (type === 3) { tone(110, 60 * k, 0.35, 'sawtooth', 0.3); noise(0.25, 0.16, 500); }
+    else { noise(0.4, 0.22, 3200); tone(500, 200 * k, 0.3, 'sawtooth', 0.12); }
+  },
   hatch: () => { [660, 880, 1100, 1320].forEach((f, i) => tone(f, f * 1.05, 0.14, 'square', 0.16, i * 0.09)); },
 };

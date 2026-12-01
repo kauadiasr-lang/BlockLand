@@ -73,6 +73,15 @@ try {
   clear(); night(); await stand(8.5, 8.5); const cr2 = mob(MOB.POD, 6, 8.5); await until(() => cr2.fuse > 0.2, 4000, 'pavio'); ob.teleport(sid, { x: -9, y: 20, z: -9 }); await until(() => cr2.fuse === 0 || !M.list.has(cr2.key), 4000, 'pavio apaga longe'); assert.ok(M.list.has(cr2.key), 'longe do jogador o estourao não explode'); clear();
   console.log('ok estourao: pavio e inchaço, explosão machuca e fura o chão, não derruba o bloco mágico, pavio apaga se você foge');
 
+  // ---- bordas e limpeza: o mob não anda para fora da ilha; longe do jogador (ou monstro sobrando de dia) some ----
+  clear(); day(); await stand(0.5, 0.5);
+  for (let x = 21; x <= 23; x++) for (let z = 21; z <= 23; z++) ob.setBlock(x, 19, z, B.GRASS);
+  const edge = mob(MOB.COW, 22.5, 22.5); edge.mode = 'walk'; edge.tx = 40; edge.tz = 22.5; edge.t = 8; await wait(3500);
+  assert.ok(edge.body.y > 19 && edge.body.x < 23.9 && M.list.has(edge.key), 'a vaca para na beirada em vez de cair (x ' + edge.body.x.toFixed(2) + ', y ' + edge.body.y.toFixed(2) + ')'); clear();
+  const far = mob(MOB.COW, 5.5, 5.5); far.body.x = 90; const zfar = mob(MOB.ZOMBIE, 0.5, 8.5); zfar.age = 13; zfar.body.x = 26.5; M.cull(ob.mobs.alivePlayers());
+  assert.ok(!M.list.has(far.key), 'animal a 70+ blocos some'); assert.ok(!M.list.has(zfar.key), 'monstro sobrando de dia, longe, some'); clear();
+  console.log('ok bordas e limpeza: não cai da ilha; mobs distantes saem do limite');
+
   await cl.leave(); console.log('ok mobs: 5 tipos com IA, nascimento por luz e hora, combate e drops');
 } catch (e) { console.error('FALHOU:', e); process.exit(1); }
 process.exit(0);

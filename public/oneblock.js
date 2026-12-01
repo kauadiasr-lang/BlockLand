@@ -59,14 +59,14 @@ export function createOneBlock(ctx) {
     room.onMessage('obDay', (m) => { banner(m.night ? '🌙 Anoiteceu' : '☀ Amanheceu', 2400); (m.night ? sfx.alarm : sfx.win)?.(); });
     room.onMessage('ate', () => sfx.heal?.());
     room.onMessage('ui', (m) => { if (m.kind === 'furnace') { S.furn = null; S.mode = 'furnace'; } else S.mode = 'craft'; openInv(room); });
-    room.onMessage('furn', (m) => { if (m.closed) { if (S.mode === 'furnace') { S.mode = ''; if (S.invOpen) renderInv(room); } return; } S.furn = m; if (S.invOpen) renderInv(room); });
+    room.onMessage('furn', (m) => { const nOut = m.out ? Object.values(m.out).reduce((a, b) => a + b, 0) : 0; if (nOut > (S.furnOut || 0)) sfx.coin(); S.furnOut = nOut; if (m.closed) { if (S.mode === 'furnace') { S.mode = ''; if (S.invOpen) renderInv(room); } return; } S.furn = m; if (S.invOpen) renderInv(room); });
     room.onMessage('crafted', () => { sfx.coin(); setTimeout(() => S.invOpen && renderInv(room), 120); });
     room.onMessage('died', () => { sfx.lose(); closeInv(); });
     room.onMessage('respawned', () => { G.obSel = 0; sfx.portal?.(); });
     room.onMessage('sleep', () => { const d = $('damage'); d.style.background = '#000'; d.style.opacity = 1; setTimeout(() => { d.style.opacity = 0; d.style.background = ''; }, 900); });
     room.state.mobs.onAdd((mob, id) => addMob(mob, id)); room.state.mobs.onRemove((mob, id) => removeMob(id));
-    room.onMessage('mobHit', (m) => { const e = S.mobs.get(m.id); if (e) { burst(e.pos.x, e.pos.y + 0.9, e.pos.z, '#d83a3a', 8, 3.4, 3, 0.5); e.barT = 4; } sfx.hit(); });
-    room.onMessage('mobDie', (m) => { burst(m.x, m.y + 0.6, m.z, '#dddddd', 16, 4.2, 3.5, 0.8); sfx.breakBlock(); });
+    room.onMessage('mobHit', (m) => { const e = S.mobs.get(m.id); if (e) { burst(e.pos.x, e.pos.y + 0.9, e.pos.z, '#d83a3a', 8, 3.4, 3, 0.5); e.barT = 4; sfx.mob(e.mob.type, 'hit'); } sfx.hit(); });
+    room.onMessage('mobDie', (m) => { burst(m.x, m.y + 0.6, m.z, '#dddddd', 16, 4.2, 3.5, 0.8); sfx.mob(m.type, 'die'); });
     room.onMessage('boom', (m) => { burst(m.x, m.y, m.z, '#ffb030', 40, 9, 7, 1.1); burst(m.x, m.y, m.z, '#4a4a4a', 30, 7, 6, 1.3); sfx.boom?.(); G.shakeT = 0.5; });
     room.state.piles.onAdd((pile, id) => addPile(pile, id)); room.state.piles.onRemove((pile, id) => { const e = S.piles.get(id); if (e) { e.obj.parent?.remove(e.obj); S.piles.delete(id); } });
   }
@@ -93,6 +93,7 @@ export function createOneBlock(ctx) {
       e.mm.group.position.copy(e.pos); e.mm.group.rotation.y = e.ry;
       const dxp = G.body.x - e.pos.x, dzp = G.body.z - e.pos.z, near = Math.hypot(dxp, dzp) < 7;
       e.mm.tick(dt, { moving: (m.st & ST.MOVING) !== 0, hurt: (m.st & ST.HURT) !== 0, burn: (m.st & ST.BURN) !== 0, eat: (m.st & ST.EAT) !== 0, sw: m.sw, speed: sp, air: vy < -1.2, look: near ? angDiff(e.ry, Math.atan2(-dxp, -dzp)) : 0, t: clock });
+      const fz = (m.st & ST.FUSE) !== 0; if (fz && !e.fuzed) sfx.fuse?.(); e.fuzed = fz;
       if (m.hp !== e.lastHp) { e.lastHp = m.hp; e.barT = 4; } e.barT = Math.max(0, e.barT - dt); e.bar.visible = e.barT > 0 && m.hp < e.max; if (e.bar.visible) e.fill.scale.x = 0.68 * Math.max(0, m.hp / e.max);
     });
     S.dying = S.dying.filter((d) => { d.t += dt; const g = d.e.mm.group; g.rotation.z = Math.min(1.5, d.t * 4); g.position.y -= dt * 0.25; d.e.bar.visible = false; if (d.t > 0.55) { g.parent?.remove(g); return false; } return true; });
@@ -135,7 +136,7 @@ export function createOneBlock(ctx) {
       html += `<div class="obtitle sub">Fornalha <small>${f ? `combustível ${f.fuel} · ${f.q.reduce((a, e) => a + e.n, 0)} na fila (${SMELT_TIME}s cada)` : '...'}</small></div><div class="obcraft">${can.map((r) => `<button class="obrec" data-smelt="${r.in}">${cell(r.in, have(r.in))}<span>→</span>${cell(r.out, 1)}<em>Fundir</em></button>`).join('') || '<div class="obempty">Nada para fundir no inventário (minério, areia, pedregulho, lenha, carne crua, batata).</div>'}</div>`;
       const out = f ? Object.entries(f.out) : []; if (out.length) html += `<button class="obrec take" data-collect="1">Coletar: ${out.map(([id, n]) => `${esc(itemName(Number(id)))} ×${n}`).join(', ')}</button>`;
     }
-    html += `<div class="obtitle sub">Criar <small>${table ? '🔨 bancada por perto' : 'receitas com 🔨 pedem uma bancada de trabalho a até 5 blocos'}</small></div><div class="obcraft">${RECIPES.map((r) => { const ok = r.in.every(([it, k]) => have(it) >= k), locked = r.table && !table; return `<button class="obrec ${ok && !locked ? 'ok' : 'no'}" data-craft="${r.id}" title="${esc(itemName(r.out[0]))}">${r.in.map(([it, k]) => cell(it, k)).join('<span>+</span>')}<span>→</span>${cell(r.out[0], r.out[1], 'res')}${r.table ? '<b>🔨</b>' : ''}</button>`; }).join('')}</div>`;
+    html += `<div class="obtitle sub">Criar <small>${table ? '🔨 bancada por perto' : 'receitas com 🔨 pedem uma bancada de trabalho a até 5 blocos'}</small></div><div class="obcraft">${RECIPES.map((r) => ({ r, ok: r.in.every(([it, k]) => have(it) >= k), locked: r.table && !table })).sort((a, b) => (b.ok && !b.locked) - (a.ok && !a.locked)).map(({ r, ok, locked }) => `<button class="obrec ${ok && !locked ? 'ok' : 'no'}" data-craft="${r.id}" title="${esc(itemName(r.out[0]))} ×${r.out[1]}: ${esc(r.in.map(([it, k]) => `${k} ${itemName(it)} (${have(it)})`).join(' + '))}${locked ? ' · precisa de bancada' : ''}">${r.in.map(([it, k]) => cell(it, k)).join('<span>+</span>')}<span>→</span>${cell(r.out[0], r.out[1], 'res')}${r.table ? '<b>🔨</b>' : ''}</button>`).join('')}</div>`;
     el.innerHTML = html;
     el.querySelectorAll('.obgrid .obitem').forEach((d) => (d.onclick = () => { room.send('invMove', { id: Number(d.dataset.id), to: G.obSel }); setTimeout(() => renderInv(room), 140); sfx.click(); }));
     el.querySelectorAll('[data-craft]').forEach((d) => (d.onclick = (e) => { room.send('craft', { id: d.dataset.craft, n: e.shiftKey ? 8 : 1 }); sfx.click(); setTimeout(() => S.invOpen && renderInv(room), 180); }));
@@ -176,7 +177,8 @@ export function createOneBlock(ctx) {
   function hud(room, me) {
     const st = room.state, idx = phaseIdx(st.info), ph = OB_PHASES[idx], hour = Math.floor((st.tod * 24 + 6) % 24), min = Math.floor((st.tod * 24 * 60) % 60), clk = `${isNight(st.tod) ? '🌙' : '☀'} ${String(hour).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
     if (!me.alive) return { txt: 'Você morreu', sub: 'Reaparecendo... seus itens ficaram no chão onde você morreu' };
-    return { txt: `Fase ${idx + 1}/5: ${ph.name}`, sub: `${clk} · Quebras ${st.timer}${idx < 4 ? `/${ph.until}` : ''}${isNight(st.tod) ? ' · use tochas!' : ''}` };
+    let pileTxt = ''; { let best = null; room.state.piles.forEach((pl) => { if (pl.kind !== 'death') return; const d = Math.hypot(pl.x - me.x, pl.z - me.z); if (!best || d < best.d) best = { d, dx: pl.x - me.x, dz: pl.z - me.z, ttl: pl.ttl }; }); if (best && best.d > 3) { const dir = Math.abs(best.dx) > Math.abs(best.dz) * 2 ? (best.dx > 0 ? 'leste' : 'oeste') : Math.abs(best.dz) > Math.abs(best.dx) * 2 ? (best.dz > 0 ? 'sul' : 'norte') : `${best.dz > 0 ? 'sul' : 'norte'}-${best.dx > 0 ? 'leste' : 'oeste'}`; pileTxt = ` · itens caídos: ${Math.round(best.d)} m ao ${dir} (${Math.ceil(best.ttl / 60)} min)`; } }
+    return { txt: `Fase ${idx + 1}/5: ${ph.name}`, sub: `${clk} · Quebras ${st.timer}${idx < 4 ? `/${ph.until}` : ''}${isNight(st.tod) ? ' · use tochas!' : ''}${pileTxt}` };
   }
   function sidebar(room, me) {
     const st = room.state, idx = phaseIdx(st.info), ph = OB_PHASES[idx], lo = idx ? OB_PHASES[idx - 1].until : 0, n = st.timer, pct = idx >= 4 ? 100 : Math.min(100, ((n - lo) / (ph.until - lo)) * 100);

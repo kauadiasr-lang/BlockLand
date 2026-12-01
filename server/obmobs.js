@@ -60,12 +60,15 @@ export class MobManager {
     if (mx || mz) { st |= ST.MOVING; const want = Math.atan2(-mx, -mz); m.ry += angDiff(m.ry, want) * Math.min(1, dt * 9); }
     else if (near && def.hostile) m.ry += angDiff(m.ry, Math.atan2(-(near.p.x - b.x), -(near.p.z - b.z))) * Math.min(1, dt * 9); // parado, mas olhando para o alvo
     b.spd = (def.speed / MOVE.maxSpeed) * speed;
+    if ((mx || mz) && b.onGround && !this.groundAhead(b, mx, mz)) { mx = mz = 0; st &= ~ST.MOVING; if (m.mode === 'walk') { m.mode = 'idle'; m.t = between(1, 3); m.wx = m.wz = 0; } } // não caminha para fora da ilha
     advance(b, { mx, mz, jump }, dt, w, []);
     if (m.type === MOB.CHICKEN && b.vy < -2.4) b.vy = -2.4;                        // galinha cai devagar (bate as asas)
     if (b.y < w.meta.killY) { this.remove(m); return; }
     if (m.hurtT > 0) st |= ST.HURT;
     const s = m.sch; s.x = b.x; s.y = b.y; s.z = b.z; s.ry = m.ry; s.hp = m.hp; s.st = st; s.sw = Math.min(1, m.fuse / POD.fuse);
   }
+  // há chão (até 2 blocos abaixo) um passo à frente? senão o mob para na beirada em vez de cair no vazio
+  groundAhead(b, mx, mz) { const n = Math.hypot(mx, mz) || 1, x = Math.floor(b.x + (mx / n) * 0.7), z = Math.floor(b.z + (mz / n) * 0.7), y = Math.floor(b.y); return this.world.solid(x, y - 1, z) || this.world.solid(x, y - 2, z) || this.world.solid(x, y, z); }
   // passivos: ficam parados um tempo e depois caminham até um ponto perto
   wander(m, dt, slow) {
     const b = m.body; m.t -= dt;
@@ -128,8 +131,17 @@ export class MobManager {
     return null;
   }
 
+  // tira do mundo quem ficou longe de todos (para sobrar espaço no limite) e monstros que sobraram de dia
+  cull(players) {
+    if (!players.length) return;
+    for (const m of [...this.list.values()]) {
+      const d = Math.min(...players.map(([, q]) => Math.hypot(q.x - m.body.x, q.z - m.body.z)));
+      if (d > (m.def.hostile ? 40 : 70) || (m.def.hostile && !isNight(this.room.state.tod) && m.age > 12 && d > 22)) this.remove(m);
+    }
+  }
   update(dt) {
     const players = this.alivePlayers(); for (const m of [...this.list.values()]) this.think(m, dt, players);
+    this.cullT = (this.cullT || 0) + dt; if (this.cullT >= 2) { this.cullT = 0; this.cull(players); }
     this.grassT += dt; if (this.grassT > 5) { this.grassT = 0; this.countGrass(); }
     this.spawnT += dt; if (this.spawnT >= SPAWN.every) { this.spawnT = 0; if (this.autoSpawn) this.trySpawn(); }
   }
