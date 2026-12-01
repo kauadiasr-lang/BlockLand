@@ -708,9 +708,18 @@ function frame(now) {
     G.body.spd = (me && me.boost > 0 ? 1.6 : 1) * (me && me.holding ? 0.85 : 1);
     const bd = G.body, press = G.jc !== G.jcSeen; G.jcSeen = G.jc;
     if (G.wasFlying && !flying) { bd.hx = bd.hz = bd.vy = 0; } G.wasFlying = flying; // ao parar de voar, começa do repouso
+    // dt em milissegundos inteiros (com o resto carregado): é exatamente o que vai no comando, e o servidor repete esse mesmo dt
+    G.dtCarry = (G.dtCarry || 0) + dtPhys * 1000; const dtMs = Math.floor(G.dtCarry + 0.5); G.dtCarry -= dtMs; const dtq = dtMs / 1000;
     if (frozen) { bd.acc = 0; bd.px = bd.x; bd.py = bd.y; bd.pz = bd.z; }
     else if (flying) advanceFly(bd, inp, dtPhys);
-    else advance(bd, press && G.inGame ? { ...inp, press: true } : inp, dtPhys, G.world, boxes);
+    else advance(bd, press && G.inGame ? { ...inp, press: true } : inp, dtq, G.world, boxes);
+    // Comando de movimento deste quadro (o mesmo dt e o mesmo input que acabei de simular): o servidor repete na mesma ordem e chega ao mesmo lugar.
+    if (!frozen && !flying && dtMs > 0) {
+      // o servidor limita cada comando a 100 ms: um quadro longo (aba em segundo plano) vira vários comandos seguidos (equivalente: o passo é fixo)
+      for (let left = dtMs, first = true; left > 0; first = false) { const part = Math.min(100, left); left -= part; (G.cmdBuf ||= []).push([+inp.mx.toFixed(2), +inp.mz.toFixed(2), (inp.jump ? 1 : 0) | (inp.down ? 2 : 0) | (first && press && G.inGame ? 4 : 0), part]); }
+      G.cmdT = (G.cmdT || 0) + dtq;
+      if (G.cmdT >= 0.025 || press || G.cmdBuf.length >= 12) { room.send('cmds', { c: G.cmdBuf }); G.cmdBuf = []; G.cmdT = 0; }
+    }
     // Envia o input assim que uma tecla muda (no mínimo a cada 16 ms) e, parado ou segurando, a cada 50 ms. Antes só saía a cada 50 ms, então
     // soltar ou trocar uma tecla chegava ao servidor até 50 ms atrasado e o servidor andava um pedaço a mais: era isso que puxava o personagem de volta
     // ("micro teleporte") e, perto de uma borda, o fazia cair no servidor e voltar ao checkpoint.

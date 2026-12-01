@@ -70,6 +70,15 @@ export class BaseRoom extends Room {
     this.placed = new Set();  // blocos postos por jogadores
     this.roomTime = 0;
 
+    // Comandos de movimento do cliente: cada quadro simulado vem com o seu dt e o servidor os repete na mesma ordem (deterministico, como o cliente).
+    // Só quem envia 'cmds' usa esse caminho; robôs e clientes antigos continuam lendo o último 'input'.
+    this.cmdQ = new Map(); this.cmdAt = new Map(); this.cmdBud = new Map();
+    this.onMessage('cmds', (client, m) => {
+      const list = Array.isArray(m?.c) ? m.c.slice(0, 16) : []; if (!list.length) return;
+      let q = this.cmdQ.get(client.sessionId); if (!q) this.cmdQ.set(client.sessionId, (q = []));
+      for (const c of list) { if (!Array.isArray(c) || q.length >= 90) continue; const dt = num(c[3], 0, 100) / 1000; if (!(dt > 0)) continue; q.push({ mx: num(c[0], -1, 1), mz: num(c[1], -1, 1), jump: !!(c[2] & 1), down: !!(c[2] & 2), press: !!(c[2] & 4), dt }); }
+      this.cmdAt.set(client.sessionId, Date.now());
+    });
     this.onMessage('input', (client, m) => {
       this.inputs.set(client.sessionId, {
         mx: num(m?.mx, -1, 1), mz: num(m?.mz, -1, 1), jump: !!m?.jump, down: !!m?.down, jc: Math.floor(num(m?.jc, 0, 1e9)),
@@ -129,7 +138,7 @@ export class BaseRoom extends Room {
   onLeave(client) {
     const p = this.state.players.get(client.sessionId);
     if (p) this.broadcast('chat', { from: '*', text: `${p.name} saiu` });
-    this.beforeLeave(client, p); this.authFails.delete(client.sessionId); this.admins.delete(client.sessionId); this.flying.delete(client.sessionId); for (const k of [...this.cooldown.keys()]) if (k.startsWith(client.sessionId)) this.cooldown.delete(k); // sem isso o mapa de recarga crescia para sempre
+    this.beforeLeave(client, p); this.cmdQ.delete(client.sessionId); this.cmdAt.delete(client.sessionId); this.cmdBud.delete(client.sessionId); this.authFails.delete(client.sessionId); this.admins.delete(client.sessionId); this.flying.delete(client.sessionId); for (const k of [...this.cooldown.keys()]) if (k.startsWith(client.sessionId)) this.cooldown.delete(k); // sem isso o mapa de recarga crescia para sempre
     this.state.players.delete(client.sessionId);
     this.bodies.delete(client.sessionId);
     this.inputs.delete(client.sessionId);
@@ -214,7 +223,20 @@ export class BaseRoom extends Room {
       b.spd = (p.boost > 0 ? 1.6 : 1) * (p.holding ? 0.85 : 1); // carregando um pet roubado: um pouco mais lento (o cliente usa a mesma conta)
       // novo toque de pulo = contador do cliente mudou desde o último tick (não depende de pegar o instante exato)
       const press = b.jc !== undefined && inp.jc !== undefined && inp.jc !== b.jc; if (inp.jc !== undefined) b.jc = inp.jc;
-      advance(b, press ? { ...inp, press: true } : inp, dt, this.world, boxes);
+      const q = this.cmdQ.get(id);
+      if (q && Date.now() - (this.cmdAt.get(id) || 0) < 400) { // caminho por comandos: repete exatamente o que o cliente simulou
+        let backlog = 0; for (const c of q) backlog += c.dt;
+        let bud = Math.min(0.3, (this.cmdBud.get(id) || 0) + dt * (backlog > 0.2 ? 1.5 : 1)); // orçamento de tempo: ninguém anda mais depressa que o relógio
+        while (q.length && bud >= q[0].dt - 1e-9) {
+          const c = q.shift(); bud -= c.dt;
+          const ci = p.stun > 0 ? { mx: 0, mz: 0, jump: false, down: false } : c;
+          advance(b, c.press && p.stun <= 0 ? { ...ci, press: true } : ci, c.dt, this.world, boxes);
+        }
+        this.cmdBud.set(id, bud);
+      } else {
+        if (q && q.length) q.length = 0;
+        advance(b, press ? { ...inp, press: true } : inp, dt, this.world, boxes);
+      }
       p.x = b.x; p.y = b.y; p.z = b.z;
       if (b.y < this.world.meta.killY) { this.onVoid(id, p); return; }
       this.afterMove(id, p, b);
