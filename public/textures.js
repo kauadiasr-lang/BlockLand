@@ -3,12 +3,15 @@ import { VARIANTS } from '/shared/blocks.js';
 
 // Atlas de texturas 32x32 em pixel art gerada por código: ruído periódico (sem emendas), cores por paleta,
 // relevo/biséis, rachaduras, veios e variantes por bloco para quebrar a repetição.
-export const TILE = 32, GRID = 10; // 100 tiles
+export const TILE = 32, GRID = 12; // 144 tiles
 const BASE = [
   'grass_top', 'dirt', 'grass_side', 'stone', 'planks', 'planks_dark', 'log_side', 'log_top', 'leaves', 'blossom', 'sand', 'cobble', 'stone_brick', 'brick', 'path_top', 'obsidian',
   'wool_white', 'wool_red', 'wool_blue', 'wool_green', 'wool_yellow', 'wool_orange', 'wool_purple',
   'gold', 'iron', 'diamond', 'emerald', 'lava', 'pad', 'pad_side', 'ice', 'chest_top', 'chest_side', 'bed_red', 'bed_blue', 'bed_green', 'bed_yellow', 'bed_red_side', 'bed_blue_side', 'bed_green_side', 'bed_yellow_side', 'bed_red_head', 'bed_blue_head', 'bed_green_head', 'bed_yellow_head',
   'checkpoint', 'finish', 'glass', 'lamp', 'flower_red', 'flower_yellow', 'flower_blue', 'tall_grass', 'tnt', 'tnt_top',
+  // One Block (sobrevivência)
+  'coal_ore', 'iron_ore', 'gold_ore', 'diamond_ore', 'crafting_top', 'crafting_side', 'furnace_top', 'furnace_side', 'furnace_side_lit', 'torch', 'farmland_top',
+  'wheat_0', 'wheat_1', 'wheat_2', 'wheat_3', 'carrot_0', 'carrot_1', 'carrot_2', 'potato_0', 'potato_1', 'potato_2', 'sapling',
 ];
 export const TEX_NAMES = [...BASE];
 Object.entries(VARIANTS).forEach(([n, c]) => { for (let i = 1; i < c; i++) TEX_NAMES.push(`${n}_${i}`); });
@@ -256,6 +259,65 @@ const P = {
       for (let y = 0; y < h; y++) { const x = Math.round(x0 + lean * y); t.put(x, 31 - y, mul(c, 0.8 + (y / h) * 0.4)); if (y < h - 3) t.put(x + 1, 31 - y, mul(c, 0.7 + (y / h) * 0.3)); } }
   },
 };
+
+// ---------- One Block (sobrevivência): minérios, bancada, fornalha, tocha, terra arada, plantações e muda ----------
+const oreTile = (t, main, hi) => {
+  P.stone(t, 0); const mc = rgb(main), hc = rgb(hi);
+  for (let k = 0; k < 8; k++) { const cx = 3 + Math.floor(t.r() * 26), cy = 3 + Math.floor(t.r() * 26); for (let i = 0; i < 6; i++) { const x = cx + Math.floor((t.r() - 0.5) * 5), y = cy + Math.floor((t.r() - 0.5) * 5); t.put(x, y, mc); t.put(x + 1, y, mul(mc, 0.82)); t.put(x, y + 1, mul(mc, 0.7)); if (t.r() < 0.45) t.put(x - 1, y - 1, hc); } }
+};
+const cropTile = (t, kind, stage) => {
+  t.fill(() => [0, 0, 0, 0]);
+  const heights = kind === 'wheat' ? [6, 12, 19, 26] : [5, 11, 17], h = heights[stage], n = kind === 'wheat' ? 8 : 5;
+  const greens = ['#4fa83a', '#5db83e', '#86b83a', '#d4b441'], g0 = rgb(kind === 'wheat' ? greens[stage] : ['#4fa83a', '#5db83e', '#3f9a36'][stage]);
+  for (let b = 0; b < n; b++) {
+    const x0 = kind === 'wheat' ? 3 + b * 3.4 : 4 + b * 5.4 + (b % 2) * 1.5, lean = (t.r() - 0.5) * (kind === 'wheat' ? 0.3 : 0.9), hh = h - (b % 3) * (kind === 'wheat' ? 2 : 1.5);
+    for (let y = 0; y < hh; y++) { const x = Math.round(x0 + lean * y), c = mul(g0, 0.78 + (y / hh) * 0.4); t.put(x, 31 - y, c); if (kind !== 'wheat' && y > hh * 0.4) { t.put(x - 1, 31 - y, mul(c, 0.9)); t.put(x + 1, 31 - y, mul(c, 0.8)); } }
+    if (kind === 'wheat' && stage >= 2) { const x = Math.round(x0 + lean * hh), c = rgb(stage === 3 ? '#e8c74c' : '#a9bf45'); for (let k = 0; k < 5; k++) { t.put(x, 31 - hh - k, mul(c, 0.9 + (k % 2) * 0.12)); t.put(x + 1, 31 - hh - k + 1, mul(c, 0.8)); } }
+  }
+  if (kind === 'carrot' && stage === 2) for (let b = 0; b < 3; b++) { const x = 8 + b * 8; t.rect(x, 28, 3, 2, rgb('#f08a1c')); t.rect(x + 1, 30, 1, 2, rgb('#e0701a')); }
+  if (kind === 'potato' && stage === 2) for (let b = 0; b < 4; b++) { const x = 5 + b * 6 + (b % 2) * 2, y = 13 + (b % 3) * 3; t.rect(x, y, 2, 2, rgb('#f4f1d8')); t.put(x + 1, y + 1, rgb('#f2c23a')); }
+};
+Object.assign(P, {
+  coal_ore(t) { oreTile(t, '#2a2a30', '#5a5a64'); },
+  iron_ore(t) { oreTile(t, '#d8b496', '#f6dcc4'); },
+  gold_ore(t) { oreTile(t, '#ffd23f', '#fff2a0'); },
+  diamond_ore(t) { oreTile(t, '#46dde0', '#d8ffff'); },
+  crafting_top(t) {
+    P.planks(t, 0, false); const dk = rgb('#5a3a1c'), lt = rgb('#e0b684');
+    t.rect(4, 4, 24, 24, dk); t.rect(6, 6, 20, 20, lt); for (const k of [12, 19]) { t.rect(k, 6, 2, 20, dk); t.rect(6, k, 20, 2, dk); }
+    for (let i = 0; i < 40; i++) t.put(6 + Math.floor(t.r() * 20), 6 + Math.floor(t.r() * 20), mul(lt, 0.92 + t.r() * 0.1));
+  },
+  crafting_side(t) {
+    P.planks(t, 0, false); const dk = rgb('#4a2e14'); t.rect(0, 0, TILE, 4, dk); t.rect(0, TILE - 3, TILE, 3, rgb('#7a5430'));
+    t.rect(4, 10, 12, 5, rgb('#c9ced8')); for (let i = 0; i < 6; i++) t.put(4 + i * 2, 15, rgb('#9aa0ae')); t.rect(15, 9, 5, 7, rgb('#8a5a2a')); t.rect(15, 9, 5, 1, rgb('#a8763a')); // serra
+    t.rect(23, 8, 3, 17, rgb('#7a4f24')); t.rect(19, 8, 11, 5, rgb('#8a909c')); t.rect(19, 8, 11, 1, rgb('#c9ced8')); // martelo
+    t.rect(5, 19, 10, 3, rgb('#7a4f24')); t.rect(5, 17, 4, 7, rgb('#8a909c')); // machadinha
+  },
+  furnace_top(t) { P.cobble(t, 0); t.rect(7, 7, 18, 18, rgb('#4c4d55')); t.rect(9, 9, 14, 14, rgb('#2a2a30')); t.rect(9, 9, 14, 1, rgb('#17171b')); },
+  furnace_side(t, lit) {
+    P.cobble(t, 0); t.rect(7, 11, 18, 15, rgb('#17171b')); t.rect(7, 11, 18, 1, rgb('#3a3a42')); t.rect(7, 25, 18, 1, rgb('#5a5b64'));
+    for (let k = 0; k < 3; k++) t.rect(8, 14 + k * 4, 16, 1, rgb('#3a3a42'));
+    t.rect(10, 5, 12, 3, rgb('#2a2a30')); for (let i = 0; i < 4; i++) t.rect(11 + i * 3, 5, 1, 3, rgb('#17171b'));
+    if (lit) { t.rect(9, 17, 14, 8, rgb('#d9561a')); t.rect(10, 19, 12, 6, rgb('#ff8a1c')); t.rect(12, 21, 8, 4, rgb('#ffd24a')); t.rect(14, 23, 4, 2, rgb('#fff6c0')); for (let i = 0; i < 6; i++) t.put(10 + Math.floor(t.r() * 12), 16 + Math.floor(t.r() * 3), rgb('#ff6a1a')); }
+  },
+  furnace_side_lit(t) { P.furnace_side(t, true); },
+  torch(t) {
+    t.fill(() => [0, 0, 0, 0]);
+    for (let y = 12; y < 32; y++) { t.put(15, y, rgb(y % 5 === 0 ? '#5a3c18' : '#7a5328')); t.put(16, y, rgb(y % 4 === 0 ? '#8a622b' : '#a07434')); }
+    t.rect(14, 5, 4, 7, rgb('#ff8c1a')); t.rect(15, 3, 2, 3, rgb('#ff6a1a')); t.rect(15, 6, 2, 5, rgb('#ffd24a')); t.rect(15, 8, 2, 2, rgb('#fff6c0')); t.put(14, 5, rgb('#ffb020')); t.put(17, 6, rgb('#ffb020'));
+  },
+  farmland_top(t) {
+    const n = makeNoise(t.seed, 4); t.fill((x, y) => mix(rgb('#4a2e1a'), rgb('#6e4829'), clamp(n(x, y) * 0.8, 0, 1)));
+    for (let k = 0; k < 4; k++) { t.rect(0, k * 8 + 2, TILE, 2, rgb('#35200f')); t.rect(0, k * 8 + 5, TILE, 1, rgb('#7a5430')); }
+    for (let i = 0; i < 30; i++) t.put(Math.floor(t.r() * TILE), Math.floor(t.r() * TILE), rgb('#3a2412'));
+  },
+  sapling(t) {
+    t.fill(() => [0, 0, 0, 0]); for (let y = 16; y < 32; y++) { t.put(15, y, rgb('#6b4a1e')); t.put(16, y, rgb('#8a622b')); }
+    for (const [cx, cy, r] of [[16, 12, 6], [10, 17, 4], [22, 17, 4], [16, 7, 4]]) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (dx * dx + dy * dy <= r * r) t.put(cx + dx, cy + dy, mix(rgb('#2f7a2c'), rgb('#7ad44f'), clamp(0.5 + (dy < 0 ? 0.3 : -0.1) + t.r() * 0.25, 0, 1)));
+  },
+});
+for (let s = 0; s < 4; s++) P['wheat_' + s] = (t) => cropTile(t, 'wheat', s);
+for (let s = 0; s < 3; s++) { P['carrot_' + s] = (t) => cropTile(t, 'carrot', s); P['potato_' + s] = (t) => cropTile(t, 'potato', s); }
 
 // gira o tile em quartos de volta no sentido horário
 function rotateTile(t, turns) {

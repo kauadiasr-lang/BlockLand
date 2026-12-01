@@ -26,7 +26,7 @@ export function initTouch({ G, act, openMenu, S }) {
   // joystick + olhar
   const base = $('joyBase'), thumb = $('joyThumb'); let joyId = null, joyC = null, lookId = null, lookLast = null;
   const R = 56;
-  const inButton = (t) => t.target?.closest?.('.tb, #hotbar, #shop, #petsPanel');
+  const inButton = (t) => t.target?.closest?.('.tb, #hotbar, #shop, #petsPanel, #obInv');
   addEventListener('touchstart', (e) => {
     if (!G.inGame) return;
     for (const t of e.changedTouches) {
@@ -45,7 +45,7 @@ export function initTouch({ G, act, openMenu, S }) {
   const end = (e) => { for (const t of e.changedTouches) { if (t.identifier === joyId) { joyId = null; G.joy = { x: 0, y: 0 }; base.classList.remove('active'); } if (t.identifier === lookId) lookId = null; } };
   addEventListener('touchend', end); addEventListener('touchcancel', end);
   // hotbar por toque
-  document.getElementById('hotbar')?.addEventListener('touchstart', (e) => { const sl = e.target.closest('.slot'); if (!sl) return; const i = [...sl.parentElement.children].indexOf(sl); if (i >= 0 && i < 5 && !sl.classList.contains('armor')) { G.slot = i; e.preventDefault(); } }, { passive: false });
+  document.getElementById('hotbar')?.addEventListener('touchstart', (e) => { const sl = e.target.closest('.slot'); if (!sl) return; const i = [...sl.parentElement.children].indexOf(sl); if (G.levelId === 'oneblock') { G.obSelect?.(i); e.preventDefault(); return; } if (i >= 0 && i < 5 && !sl.classList.contains('armor')) { G.slot = i; e.preventDefault(); } }, { passive: false });
   // mostra os controles só durante o jogo; botões de pets só no Steal a Pet; ocultar ATACAR/COLOCAR onde não servem
   setInterval(() => {
     const on = G.inGame && document.getElementById('menu').classList.contains('hidden');
@@ -55,6 +55,6 @@ export function initTouch({ G, act, openMenu, S }) {
     $('tbR').style.display = lv === 'obby' ? '' : 'none';
     $('tbPlace').style.display = lv === 'bedwars' || lv === 'skywars' || lv === 'oneblock' ? '' : 'none';
     $('tbAct').textContent = lv === 'oneblock' ? 'QUEBRAR' : lv === 'murder' ? 'USAR' : lv === 'stealpet' ? 'TACO' : 'ATACAR';
-    $('tbE').style.display = lv === 'hub' || lv === 'obby' || lv === 'murder' ? 'none' : ''; $('tbE').textContent = lv === 'oneblock' ? 'PICARETA' : 'AÇÃO'; // no One Block o botão evolui a picareta
+    $('tbE').style.display = lv === 'hub' || lv === 'obby' || lv === 'murder' ? 'none' : ''; $('tbE').textContent = lv === 'oneblock' ? 'ITENS' : 'AÇÃO'; // no One Block o botão abre o inventário
   }, 250);
 }

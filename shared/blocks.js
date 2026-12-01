@@ -7,6 +7,10 @@ export const B = {
   CHECKPOINT: 23, FINISH: 24, GLASS: 25, BRICK: 26, COBBLE: 27,
   STONE_BRICK: 28, PATH: 29, FENCE: 30, LAMP: 31, BLOSSOM: 32, WATER: 33, FLOWER_RED: 34, FLOWER_YELLOW: 35, FLOWER_BLUE: 36, TALL_GRASS: 37, TNT: 38, EMERALD: 39, LAVA: 40, PAD: 41, ICE: 42, CHEST: 43,
   BED_RED_HEAD: 44, BED_BLUE_HEAD: 45, BED_GREEN_HEAD: 46, BED_YELLOW_HEAD: 47, // cabeceira de cada cama (os ids BED_* antigos são o pé)
+  // One Block (sobrevivência): bancada, fornalha, tocha, terra arada, plantações em estágios, muda, minérios e mato alto
+  CRAFTING: 48, FURNACE: 49, FURNACE_LIT: 50, TORCH: 51, FARMLAND: 52,
+  WHEAT_0: 53, WHEAT_1: 54, WHEAT_2: 55, WHEAT_3: 56, CARROT_0: 57, CARROT_1: 58, CARROT_2: 59, POTATO_0: 60, POTATO_1: 61, POTATO_2: 62,
+  SAPLING: 63, COAL_ORE: 64, IRON_ORE: 65, GOLD_ORE: 66, DIAMOND_ORE: 67, TUFT: 68,
 };
 
 export const BLOCKS = {
@@ -59,7 +63,31 @@ export const BLOCKS = {
   [B.BED_GREEN_HEAD]: { name: 'Cabeceira verde', tex: ['bed_green_head', 'planks', 'bed_green_side'], low: 0.5625, nonSolid: true, pickable: true, transparent: true },
   [B.BED_YELLOW_HEAD]: { name: 'Cabeceira amarela', tex: ['bed_yellow_head', 'planks', 'bed_yellow_side'], low: 0.5625, nonSolid: true, pickable: true, transparent: true },
   [B.TALL_GRASS]: { name: 'Mato', tex: ['tall_grass', 'tall_grass', 'tall_grass'], transparent: true, cross: true, nonSolid: true },
+  // ---- One Block (sobrevivência) ----
+  [B.CRAFTING]: { name: 'Bancada de trabalho', tex: ['crafting_top', 'planks', 'crafting_side'] },
+  [B.FURNACE]: { name: 'Fornalha', tex: ['furnace_top', 'furnace_top', 'furnace_side'] },
+  [B.FURNACE_LIT]: { name: 'Fornalha acesa', tex: ['furnace_top', 'furnace_top', 'furnace_side_lit'], emissive: true },
+  [B.TORCH]: { name: 'Tocha', tex: ['torch', 'torch', 'torch'], shape: 'torch', transparent: true, nonSolid: true, pickable: true, emissive: true },
+  [B.FARMLAND]: { name: 'Terra arada', tex: ['farmland_top', 'dirt', 'dirt'], low: 0.9375, transparent: true },
+  [B.WHEAT_0]: { name: 'Trigo (broto)', tex: ['wheat_0', 'wheat_0', 'wheat_0'], transparent: true, cross: true, nonSolid: true, pickable: true },
+  [B.WHEAT_1]: { name: 'Trigo (jovem)', tex: ['wheat_1', 'wheat_1', 'wheat_1'], transparent: true, cross: true, nonSolid: true, pickable: true },
+  [B.WHEAT_2]: { name: 'Trigo (crescendo)', tex: ['wheat_2', 'wheat_2', 'wheat_2'], transparent: true, cross: true, nonSolid: true, pickable: true },
+  [B.WHEAT_3]: { name: 'Trigo maduro', tex: ['wheat_3', 'wheat_3', 'wheat_3'], transparent: true, cross: true, nonSolid: true, pickable: true },
+  [B.CARROT_0]: { name: 'Cenoura (broto)', tex: ['carrot_0', 'carrot_0', 'carrot_0'], transparent: true, cross: true, nonSolid: true, pickable: true },
+  [B.CARROT_1]: { name: 'Cenoura (crescendo)', tex: ['carrot_1', 'carrot_1', 'carrot_1'], transparent: true, cross: true, nonSolid: true, pickable: true },
+  [B.CARROT_2]: { name: 'Cenoura madura', tex: ['carrot_2', 'carrot_2', 'carrot_2'], transparent: true, cross: true, nonSolid: true, pickable: true },
+  [B.POTATO_0]: { name: 'Batata (broto)', tex: ['potato_0', 'potato_0', 'potato_0'], transparent: true, cross: true, nonSolid: true, pickable: true },
+  [B.POTATO_1]: { name: 'Batata (crescendo)', tex: ['potato_1', 'potato_1', 'potato_1'], transparent: true, cross: true, nonSolid: true, pickable: true },
+  [B.POTATO_2]: { name: 'Batata madura', tex: ['potato_2', 'potato_2', 'potato_2'], transparent: true, cross: true, nonSolid: true, pickable: true },
+  [B.SAPLING]: { name: 'Muda', tex: ['sapling', 'sapling', 'sapling'], transparent: true, cross: true, nonSolid: true, pickable: true },
+  [B.COAL_ORE]: { name: 'Minério de carvão', tex: ['coal_ore', 'coal_ore', 'coal_ore'] },
+  [B.IRON_ORE]: { name: 'Minério de ferro', tex: ['iron_ore', 'iron_ore', 'iron_ore'] },
+  [B.GOLD_ORE]: { name: 'Minério de ouro', tex: ['gold_ore', 'gold_ore', 'gold_ore'] },
+  [B.DIAMOND_ORE]: { name: 'Minério de diamante', tex: ['diamond_ore', 'diamond_ore', 'diamond_ore'] },
+  [B.TUFT]: { name: 'Mato alto', tex: ['tall_grass', 'tall_grass', 'tall_grass'], transparent: true, cross: true, nonSolid: true, pickable: true },
 };
+// cerca: poste com travessas que se ligam às cercas e blocos vizinhos (a colisão continua sendo o bloco inteiro)
+BLOCKS[B.FENCE].shape = 'fence'; BLOCKS[B.FENCE].transparent = true;
 // variantes de textura (escolhidas por posição para quebrar a repetição)
 export const VARIANTS = { grass_top: 3, dirt: 2, stone: 3, sand: 2, leaves: 2, cobble: 2, blossom: 2 };
 

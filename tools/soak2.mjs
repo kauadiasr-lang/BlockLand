@@ -16,7 +16,7 @@ await new Promise((r) => http.listen(2593, r));
 const bad = []; const onErr = (e) => bad.push('EXC ' + String(e?.stack || e).split('\n').slice(0, 4).join(' | ')); process.on('uncaughtException', onErr); process.on('unhandledRejection', onErr);
 const secs = Number(process.argv[2]) || 40, only = process.argv[3], rnd = (n) => Math.floor(Math.random() * n), pick = (a) => a[rnd(a.length)];
 const ACTS = {
-  bedwars: ['place', 'break', 'hit', 'buy', 'upgrade', 'eat'], skywars: ['place', 'break', 'hit', 'openChest', 'eat'], murder: ['hit', 'shoot'], oneblock: ['place', 'break', 'obUpgrade'], obby: [], hub: ['emote', 'chat'],
+  bedwars: ['place', 'break', 'hit', 'buy', 'upgrade', 'eat'], skywars: ['place', 'break', 'hit', 'openChest', 'eat'], murder: ['hit', 'shoot'], oneblock: ['break', 'use'], obby: [], hub: ['emote', 'chat'],
 };
 const ITEMS = ['wool', 'stone_sword', 'iron_sword', 'diamond_sword', 'chain_armor', 'iron_armor', 'diamond_armor', 'apple', 'tnt', 'obsidian'];
 for (const name of Object.keys(defs).filter((n) => !only || n === only)) {

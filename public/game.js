@@ -12,6 +12,8 @@ import { createCustomizer } from './customizer.js';
 import { sanitizeLook, parseLook, PRESETS, DEFAULT_LOOK } from '/shared/looks.js';
 import { createStealPet } from './stealpet.js';
 import { createOneBlock } from './oneblock.js';
+import { setAtlas } from './icons.js';
+import { LightMap } from '/shared/survival.js';
 import { buildPortals } from './portals.js';
 import { sfx, setSound } from './sfx.js';
 import { initTouch } from './touch.js';
@@ -57,7 +59,14 @@ const seaTex = (() => {
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(220, 220); t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; return t;
 })();
 const seaMat = new THREE.MeshBasicMaterial({ map: seaTex, transparent: true, opacity: 0.96 });
+const skyU = { value: 1 }; // fator de luz do céu (1 de dia; ~0.3 de noite no One Block). A luz das tochas vem por vértice (atributo "bl")
 const blockMat = new THREE.MeshBasicMaterial({ map: atlas, vertexColors: true, alphaTest: 0.5 });
+blockMat.onBeforeCompile = (sh) => {
+  sh.uniforms.uSky = skyU;
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float bl;\nvarying float vBl;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBl = bl;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vBl;\nuniform float uSky;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= max(uSky, vBl);');
+};
+setAtlas(atlas.image);
 
 function applySettings() {
   $('sensVal').textContent = S.sens; $('fovVal').textContent = S.fov; $('distVal').textContent = S.dist;
@@ -130,9 +139,10 @@ const G = {
   orbMeshes: new Map(), myAvatar: null, avStates: new Map(), moving: [], target: null, slot: 1, particles: [], tnts: [], shake: 0,
 };
 scene.add(G.decor);
-G.paintSky = paintSky; G.skyDefault = SKY_DEFAULT; G.sun = sun;
+G.paintSky = paintSky; G.skyDefault = SKY_DEFAULT; G.sun = sun; G.skyUniform = skyU; G.seaMat = seaMat;
 const SP = createStealPet({ G, scene, $, toast, banner, camera });
-const OBK = createOneBlock({ G, $, toast, banner, burst: (...a) => burst(...a) });
+const OBK = createOneBlock({ G, $, toast, banner, burst: (...a) => burst(...a), scene, camera, aim: () => aim(), raycast, heartIcon });
+G.obSelect = (i) => G.room && OBK.select(G.room, i);
 const Admin = initAdmin({ G, $, toast, aim: () => aim(), raycast, atlas, lock: () => canvas.requestPointerLock?.() });
 G.mapEdits = new Map(); // edições do administrador recebidas do servidor ("x,y,z" -> id); reaplicadas sempre que o mapa é refeito
 
@@ -141,7 +151,9 @@ function setupWorld(levelId) {
   G.levelId = levelId; setTimeout(() => modeTips(levelId), 300);
   G.world = LEVELS[levelId].build(levelId === 'obby' ? parseOrder(G.obbyOrder) : undefined); G.meta = G.world.meta;
   for (const [k, id] of G.mapEdits) { const [x, y, z] = k.split(',').map(Number); G.world.set(x, y, z, id); }
+  if (levelId === 'oneblock') { G.world.lightMap = new LightMap(G.world); G.world.lightMap.update(); }
   G.cm = new ChunkManager(scene, G.world, blockMat); G.cm.buildAll();
+  if (levelId === 'oneblock') { const prev = G.world.onChange; G.world.onChange = (x, y, z, id) => { prev?.(x, y, z, id); OBK.blockChanged(x, y, z); }; }
   buildDecor();
 }
 function clearDecor() {
@@ -280,9 +292,6 @@ async function connect(roomName) {
       g.position.set(o.x, o.y, o.z); scene.add(g); G.orbMeshes.set(id, { g, o, ph: Math.random() * 6 });
     });
     room.state.orbs.onRemove((o, id) => { const e = G.orbMeshes.get(id); if (e) { burst(o.x, o.y, o.z, o.v >= 25 ? '#ffe27a' : '#ffc83a', 10, 3.5, 3, 0.6); scene.remove(e.g); G.orbMeshes.delete(id); } });
-    room.onMessage('obBreak', (m) => { if (!G.obT0 || room.state.timer <= 1) G.obT0 = performance.now(); burst(m.x, m.y, m.z, blockColor(m.id), 12, 4, 3.5, 0.6); sfx.breakBlock(); });
-    room.onMessage('obPhase', (m) => { banner(`Fase ${m.n}: ${m.name}`, 2600); sfx.event(); });
-    room.onMessage('treasure', (m) => { banner(m.big ? 'Baú grande!' : 'Tesouro!', 1800); toast(`Você achou: ${m.text}`, 4000); sfx.win(); });
     room.onMessage('refill', () => { banner('Baús reabastecidos!', 2400); sfx.event(); });
     room.onMessage('loot', (m) => { toast(`Baú: ${m.items.join(', ')}`, 4200); sfx.buy(); });
     room.onMessage('chestOpened', (m) => { burst(m.x, m.y + 0.3, m.z, '#ffd23f', 14, 4, 4, 0.7); if (m.by !== room.sessionId) sfx.click(); });
@@ -402,7 +411,7 @@ function renderShop() {
   }
 }
 function openShop() { G.shopOpen = true; renderShop(); $('shop').classList.remove('hidden'); document.exitPointerLock?.(); G.keys = {}; }
-function closeShop() { if (G.paletteOpen) { Admin.closePalette(); return; } if (!G.shopOpen) return; if (G.levelId === 'stealpet') { SP.closePanel(); return; } G.shopOpen = false; $('shop').classList.add('hidden'); if (G.inGame) canvas.requestPointerLock?.(); }
+function closeShop() { if (G.paletteOpen) { Admin.closePalette(); return; } if (!G.shopOpen) return; if (G.levelId === 'stealpet') { SP.closePanel(); return; } if (G.levelId === 'oneblock') { OBK.closeUi(); return; } G.shopOpen = false; $('shop').classList.add('hidden'); if (G.inGame) canvas.requestPointerLock?.(); }
 
 let hudCache = {};
 const setHtml = (el, key, html) => { if (hudCache[key] !== html) { hudCache[key] = html; el.innerHTML = html; } };
@@ -462,9 +471,10 @@ function updateHud() {
   } else if (G.levelId !== 'stealpet') setHtml($('teamsBar'), 'teams', '');
 
   // vida, recursos, hotbar
-  const sw = G.levelId === 'skywars', show = (bw || sw) && st.phase === 'playing' && !me.spectator;
+  const sw = G.levelId === 'skywars', show = ((bw || sw) && st.phase === 'playing' && !me.spectator) || (G.levelId === 'oneblock' && me.alive);
   $('stats').classList.toggle('hidden', !show); $('hotbar').classList.toggle('hidden', !show);
-  if (show) {
+  if (show && G.levelId === 'oneblock') OBK.bars(room, me, setHtml);
+  else if (show) {
     const full = Math.floor(me.hp / 2), half = me.hp % 2 >= 1 ? 1 : 0; let h = '';
     for (let i = 0; i < 10; i++) h += `<img src="${heartIcon(i < full ? 'full' : i < full + half ? 'half' : 'empty')}" alt="">`;
     setHtml($('hearts'), 'hearts', h + (me.shield > 0 ? `<span class="shieldtag">PROTEGIDO</span>` : ''));
@@ -474,7 +484,7 @@ function updateHud() {
     setHtml($('hotbar'), 'hotbar', sl(0, swordIcon) + sl(1, woolIcon(teamColor(me.team)), me.wool) + sl(2, woolIcon('#2b1d4a'), me.obsidian) + sl(3, icon('tnt'), me.tnt) + sl(4, icon('apple'), me.apples) + `<div class="slot armor ${me.armor ? '' : 'dim'}"><img src="${armorIcon}" alt=""></div>`);
   }
   // morte / espectador
-  const dead = bw && st.phase === 'playing' && !me.alive && !me.spectator;
+  const dead = (bw && st.phase === 'playing' && !me.alive && !me.spectator) || (G.levelId === 'oneblock' && !me.alive);
   const spec = bw && me.spectator && st.phase === 'playing';
   $('deathBox').classList.toggle('hidden', !(dead || spec));
   setHtml($('deathBox'), 'death', dead ? 'VOCÊ MORREU<small style="font-size:22px">Reaparecendo...</small>' : spec ? 'ELIMINADO<small style="font-size:22px">Espectador · Espaço sobe · Shift desce</small>' : '');
@@ -530,7 +540,7 @@ const HOWTO = {
   bedwars: { name: 'Bedwars', goal: 'Proteja a sua cama e destrua as dos outros times. Sem cama, quem morre não volta.', tips: ['Fique no gerador da sua casa para juntar ferro e ouro; E perto do lojista abre a loja', 'Esmeraldas (ilha central) compram itens fortes; diamantes (ilhas das diagonais) pagam as melhorias do time', 'Botão direito coloca o item da hotbar (teclas 1–5): lã, obsidiana, TNT, maçã'] },
   skywars: { name: 'Skywars', goal: 'Último vivo vence. Abra baús, faça pontes de lã e derrube os outros no vazio.', tips: ['E olhando para um baú abre; os do centro têm itens melhores', 'Você começa com 12 de lã: use para fazer ponte até as outras ilhas', 'Os baús são reabastecidos aos 2:30, 5:00 e 7:30'] },
   murder: { name: 'Murder Mystery', goal: 'Descubra quem é o assassino. Há 1 assassino, 1 detetive e inocentes.', tips: ['Assassino: clique para esfaquear de perto. Detetive/quem tem pistola: clique para atirar', 'Cuidado: atirar num inocente mata você também', 'Inocentes: junte 10 moedas para ganhar uma pistola; se o detetive morrer, pegue a pistola do chão'] },
-  oneblock: { name: 'One Block', goal: 'Quebre o bloco mágico, derrote o chefe de cada fase e faça a ilha crescer até o Rei do One Block.', tips: ['Clique esquerdo quebra o bloco mágico; clique direito coloca blocos', 'Aperte U (ou E) para evoluir a picareta com blocos: mais blocos, mais dano e quebra mais rápida', 'Blocos com aura são especiais: dourado (x3), surpresa (baú grande) e frenesi (tudo em dobro)'] },
+  oneblock: { name: 'One Block', goal: 'Sobreviva e construa: quebre o bloco mágico, use o que cair para expandir a ilha, plante, fabrique e enfrente a noite.', tips: ['Segure o botão esquerdo para quebrar; o direito coloca blocos, planta, come ou usa a bancada e a fornalha', '1 a 9 escolhem o item e E abre o inventário; de noite monstros nascem no escuro: use tochas', 'Se morrer você perde os itens numa pilha no chão: volte lá em até 5 minutos para recuperar'] },
   stealpet: { name: 'Steal a Pet', goal: 'Compre pets, guarde na base para render moedas e roube os dos outros.', tips: ['E perto da esteira ou das bancas compra pets; P abre pets, coleção, renascimento e capas', 'Segure E perto do pet de outro jogador para roubar; leve até a sua base', 'pise no botão vermelho da sua base para trancá-la; B volta para ela; armadilhas atordoam ladrões'] },
 };
 function renderHelp() {
@@ -581,9 +591,9 @@ addEventListener('keydown', (e) => {
   if (e.key === 'Tab') { e.preventDefault(); $('board').classList.remove('hidden'); renderBoard(); }
   if (e.code === 'KeyV') G.fp = !G.fp;
   if (e.code === 'KeyR' && G.levelId === 'obby' && !e.repeat) { G.room?.send('respawn', {}); toast('Voltando ao último checkpoint', 1500); }
-  if (G.levelId !== 'bedwars' && G.levelId !== 'skywars' && !G.shopOpen && /^Digit[1-4]$/.test(e.code) && !e.repeat) { G.room?.send('emote', { id: Number(e.code.slice(5)) - 1 }); sfx.click(); }
+  if (G.levelId !== 'bedwars' && G.levelId !== 'skywars' && G.levelId !== 'oneblock' && !G.shopOpen && /^Digit[1-4]$/.test(e.code) && !e.repeat) { G.room?.send('emote', { id: Number(e.code.slice(5)) - 1 }); sfx.click(); }
   if ((G.levelId === 'bedwars' || G.levelId === 'skywars') && /^Digit[1-5]$/.test(e.code)) { G.slot = Number(e.code.slice(5)) - 1; sfx.click(); }
-  if (G.levelId === 'oneblock' && !e.repeat && (e.code === 'KeyU' || e.code === 'KeyE') && G.room) G.room.send('obUpgrade', {}); // evolui a picareta com blocos
+  if (G.levelId === 'oneblock' && G.room && !G.chatOpen && !e.repeat && OBK.onKey(e.code, G.room)) return;
   if (G.levelId === 'stealpet') { const me = G.room?.state.players.get(G.room.sessionId); if (me && !e.repeat && ['KeyE', 'KeyQ', 'KeyP', 'KeyB'].includes(e.code)) SP.onKey(e.code, G.room, me); }
   else if (e.code === 'KeyE') { if (G.levelId === 'skywars') { const { dir, eye } = aim(), b = raycast(G.world, eye, dir, 5); if (b && G.world.get(b.x, b.y, b.z) === BL.CHEST) G.room?.send('openChest', { x: b.x, y: b.y, z: b.z }); } else if (G.shopOpen) closeShop(); else if (nearOwnShopNow()) openShop(); }
   if (e.key === 'Escape' && G.shopOpen) closeShop();
@@ -599,7 +609,7 @@ addEventListener('mousemove', (e) => {
   const k = 0.0007 * S.sens;
   G.yaw -= e.movementX * k; G.pitch = Math.min(1.5, Math.max(-1.5, G.pitch - e.movementY * k));
 });
-addEventListener('wheel', (e) => { if (G.inGame && !G.editor && (G.levelId === 'bedwars' || G.levelId === 'skywars') && !G.shopOpen) { G.slot = (G.slot + (e.deltaY > 0 ? 1 : 4)) % 5; sfx.click(); } }, { passive: true });
+addEventListener('wheel', (e) => { if (G.inGame && !G.editor && (G.levelId === 'bedwars' || G.levelId === 'skywars') && !G.shopOpen) { G.slot = (G.slot + (e.deltaY > 0 ? 1 : 4)) % 5; sfx.click(); } else if (G.inGame && !G.editor && G.levelId === 'oneblock' && !G.shopOpen && G.room) OBK.onWheel(e.deltaY, G.room); }, { passive: true });
 canvas.addEventListener('mousedown', (e) => {
   if (!G.inGame || G.chatOpen || G.shopOpen) return;
   if (document.pointerLockElement !== canvas) { canvas.requestPointerLock?.(); return; }
@@ -618,14 +628,14 @@ function aim() {
 function act(button, force) {
   if (G.editor) { Admin.act(button); return; } // modo editor do administrador: quebra/coloca em qualquer lugar
   const now = performance.now();
-  if (!force && now - G.lastAct[button] < (button === 0 ? (G.levelId === 'oneblock' ? OBK.cdMs(G.room) : 230) : 190)) return;
+  if (!force && now - G.lastAct[button] < (button === 0 ? (G.levelId === 'oneblock' ? 90 : 230) : (G.levelId === 'oneblock' ? 150 : 190))) return;
   G.lastAct[button] = now;
   const room = G.room, me = room?.state.players.get(room.sessionId); if (!me) return;
   const { dir, eye } = aim();
   const blk = raycast(G.world, eye, dir, 6);
   if (button === 0) {
     let best = null;
-    if (G.levelId === 'oneblock') { if (blk) { room.send('break', { x: blk.x, y: blk.y, z: blk.z }); G.swingT = 0.2; G.myAvatar?.userData.attack(); sfx.swing(); } return; }
+    if (G.levelId === 'oneblock') { if (me.alive) OBK.act(0, room, me, blk); return; }
     if (G.levelId === 'murder') {
       if (!me.alive) return;
       if (me.gun > 0) { room.send('shoot', {}); G.swingT = 0.18; sfx.boom?.(); return; }
@@ -640,7 +650,7 @@ function act(button, force) {
     if (best && (!blk || best.t < blk.dist)) room.send('hit', { id: best.id });
     else if (blk && (G.levelId === 'bedwars' || G.levelId === 'skywars')) room.send('break', { x: blk.x, y: blk.y, z: blk.z });
   } else if (G.levelId === 'oneblock') {
-    if (blk && me.wool > 0) { room.send('place', { x: blk.x + blk.face[0], y: blk.y + blk.face[1], z: blk.z + blk.face[2], kind: 'ob' }); G.swingT = 0.15; }
+    if (me.alive) OBK.act(2, room, me, blk);
   } else if (G.levelId === 'bedwars' || G.levelId === 'skywars') {
     if (G.slot === 4) { if (me.apples > 0 && me.hp < 20) room.send('eat'); return; }
     if (!blk) return;
@@ -734,7 +744,7 @@ function frame(now) {
     });
 
     if (G.levelId === 'stealpet' && me) SP.update(dt, clock, room, me);
-    if (G.levelId === 'oneblock' && me) OBK.update(dt, clock, room);
+    if (G.levelId === 'oneblock' && me) OBK.update(dt, clock, room, me);
 
     // câmera
     const al = Math.min(1, G.body.acc / MOVE.step), rx = G.body.px + (G.body.x - G.body.px) * al, ry = G.body.py + (G.body.y - G.body.py) * al, rz = G.body.pz + (G.body.z - G.body.pz) * al;

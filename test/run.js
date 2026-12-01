@@ -7,8 +7,7 @@ import { createServer } from 'http';
 import { HubRoom, ObbyRoom, BedwarsRoom, StealPetRoom, Pet, topSaves, _testSetSave, verifyBackup } from '../server/rooms.js';
 import { MurderRoom } from '../server/murder.js';
 import { SkywarsRoom } from '../server/skywars.js';
-import { OneBlockRoom, PHASES, OB } from '../server/oneblock.js';
-import { OB_PHASES, PICKS, FRENZY, SPECIALS, islandBlocks } from '../shared/oneblock.js';
+import { OneBlockRoom } from '../server/oneblock.js';
 import { buildPetWorld } from '../shared/world.js';
 import { sanitizeLook, DEFAULT_LOOK, HAIR, HEAD_ITEMS } from '../shared/looks.js';
 import { BIOMES, PETS, MUTATIONS, EVENTS, rollEgg, petIncome, stealTime, BELT } from '../shared/pets.js';
@@ -506,54 +505,7 @@ try {
     await until(() => sw.state.phase === 'ended' && sw.state.winner === H.sessionId, 3000, 'último vivo vence'); assert.ok(me.kills >= 4);
     await H.leave(); await wait(500); console.log('ok skywars: ilhas, baús, itens, queda no vazio e último vivo');
   }
-  // ---------- 4e. One Block ----------
-  {
-    const H = await join('oneblock', 'Minerador'); await until(() => H.state.players.size === 1, 4000); const ob = globalThis.__ob, me = ob.state.players.get(H.sessionId), bl = ob.world.meta.block;
-    const savedSpecial = { ...OB.special }; Object.assign(OB.special, { frenzy: 0, surprise: 0, gold: 0 }); // sem blocos especiais por sorte: os testes escolhem quando eles aparecem
-    const realCd = ob.cdOf, hitBlock = async () => { H.send('break', { x: bl.x, y: bl.y, z: bl.z }); await wait(70); };
-    let phases = [], loots = [], dn = '', bossMsgs = [], bossHits = [], downs = [], picksMsg = [], frenzies = [], coinsMsg = [], breakMsgs = [];
-    H.onMessage('obPhase', (m) => phases.push(m)); H.onMessage('treasure', (m) => loots.push(m)); H.onMessage('deny', (m) => (dn = m.text)); H.onMessage('obBoss', (m) => bossMsgs.push(m)); H.onMessage('obBossHit', (m) => bossHits.push(m));
-    H.onMessage('obBossDown', (m) => downs.push(m)); H.onMessage('obPick', (m) => picksMsg.push(m)); H.onMessage('obFrenzy', (m) => frenzies.push(m)); H.onMessage('coins', (m) => coinsMsg.push(m)); H.onMessage('obBreak', (m) => breakMsgs.push(m));
-    ob.teleport(H.sessionId, { x: 0.5, y: 21, z: 1.5 }); await wait(250); const w0 = me.wool;
-    // limite de ritmo no servidor: duas quebras coladas contam uma só; depois do intervalo, outra vale
-    H.send('break', { x: bl.x, y: bl.y, z: bl.z }); H.send('break', { x: bl.x, y: bl.y, z: bl.z }); await until(() => ob.breaks >= 1, 3000, 'quebrou o bloco'); await wait(120); assert.equal(ob.breaks, 1, 'quebras coladas: só a primeira vale (limite de ritmo)'); await wait(320);
-    ob.cdOf = () => 0; // daqui em diante sem limite, para o teste ser rápido
-    assert.notEqual(ob.world.get(bl.x, bl.y, bl.z), 0, 'o bloco se renova'); assert.equal(me.wool, w0 + 1, 'ganha 1 bloco (picareta de madeira)'); assert.equal(me.score, 1);
-    await wait(150); H.send('break', { x: 1, y: 19, z: 1 }); await wait(250); assert.ok(dn.includes('bloco mágico'), 'blocos do mapa não quebram');
-    // coloca o tipo coletado ao lado e recupera ao quebrar
-    const t0 = me.cp; ob.teleport(H.sessionId, { x: 0.5, y: 21, z: 1.5 }); await wait(150); H.send('place', { x: 2, y: 20, z: 0, kind: 'ob' }); await until(() => ob.world.get(2, 20, 0) !== 0, 3000, 'colocou bloco'); assert.equal(ob.world.get(2, 20, 0), t0 === 0 ? 2 : t0);
-    await wait(120); H.send('break', { x: 2, y: 20, z: 0 }); await until(() => ob.world.get(2, 20, 0) === 0, 3000, 'quebrou o bloco posto');
-    // ilha: já começa maior do que 5x5 (fase 1 cresce no começo) e o cenário é do mapa (não quebra)
-    assert.ok(ob.edits.has('5,19,0') && ob.world.solid(5, 19, 0), 'a ilha da Planície já está crescida'); H.send('break', { x: 5, y: 19, z: 0 }); await wait(250); assert.ok(ob.world.solid(5, 19, 0), 'o chão da ilha não quebra');
-    // CHEFE: ao completar a fase o bloco vira chefe (a fase só muda depois de derrotá-lo)
-    ob.breaks = PHASES[0].until - 1; await wait(120); await hitBlock(); await until(() => bossMsgs.length === 1, 3000, 'chefe da fase 1');
-    assert.ok(H.state.bossMax > 0 && H.state.bossHp === H.state.bossMax && H.state.special === 'boss', 'barra do chefe cheia e estado "boss"'); assert.equal(ob.world.get(bl.x, bl.y, bl.z), OB_PHASES[0].boss.block, 'o bloco mostra o bloco do chefe'); assert.equal(phases.length, 0, 'a fase ainda não mudou'); assert.equal(ob.breaks, PHASES[0].until, 'as quebras param no fim da fase');
-    await hitBlock(); await until(() => bossHits.length >= 1, 3000, 'golpe no chefe'); assert.equal(bossHits[0].dmg, 1, 'picareta de madeira: 1 de dano'); assert.equal(H.state.bossHp, H.state.bossMax - 1);
-    const d0 = me.score; for (let k = 0; k < 60 && downs.length === 0; k++) await hitBlock(); await until(() => downs.length === 1 && phases.length === 1, 3000, 'chefe derrotado e fase 2');
-    assert.equal(phases[0].name, PHASES[1].name); assert.equal(H.state.bossMax, 0, 'barra some'); assert.ok(me.score > d0, 'golpes contam pontos'); assert.ok(loots.some((l) => l.big), 'baú grande para todos ao derrotar o chefe');
-    assert.ok(ob.edits.has('7,19,0') && ob.world.solid(7, 19, 0), 'a ilha cresceu para a fase 2 (Mina)'); assert.equal(islandBlocks(ob.world, 1).length, 0, 'crescer de novo não escreve nada (idempotente)');
-    // tesouro a cada 15 quebras
-    loots.length = 0; ob.breaks = 44; await wait(120); await hitBlock(); await until(() => loots.length >= 1, 3000, 'tesouro a cada 15 quebras');
-    // PICARETA: sem blocos recusa; com blocos evolui; rende mais por quebra; nível máximo recusa
-    me.wool = 0; H.send('obUpgrade', {}); await until(() => dn.includes('Faltam'), 3000, 'sem blocos para a picareta'); await wait(320); me.wool = 30; H.send('obUpgrade', {}); await until(() => picksMsg.length === 1, 3000, 'picareta nível 1');
-    assert.equal(me.pick, 1); assert.equal(me.wool, 30 - PICKS[1].cost, 'cobra os blocos'); assert.equal(picksMsg[0].name, PICKS[1].name); const w1 = me.wool; ob.breaks = 50; await hitBlock(); await until(() => me.wool === w1 + PICKS[1].mult, 3000, 'rende mais por quebra');
-    await wait(320); me.pick = 4; me.wool = 999; dn = ''; H.send('obUpgrade', {}); await until(() => dn.includes('máximo'), 3000, 'nível máximo');
-    // FRENESI: dobra ganhos e dano por alguns segundos e depois acaba
-    me.pick = 0; me.wool = 0; ob.nextSpecial = 'frenzy'; ob.renew(); await until(() => H.state.special === 'frenzy', 3000, 'estado do bloco de frenesi'); assert.equal(ob.world.get(bl.x, bl.y, bl.z), SPECIALS.frenzy.block); await wait(120); await hitBlock(); await until(() => frenzies.some((f) => f.on), 3000, 'frenesi ligou'); assert.ok(H.state.frenzy > 0 && H.state.frenzy <= FRENZY.secs);
-    const w2 = me.wool; await hitBlock(); await until(() => me.wool > w2, 3000, 'quebra em frenesi'); assert.equal(me.wool - w2, FRENZY.mult * PICKS[0].mult, 'frenesi dobra os blocos ganhos'); ob.frenzyLeft = 0.05; await until(() => frenzies.some((f) => !f.on) && H.state.frenzy === 0, 3000, 'frenesi acabou');
-    // BLOCO DOURADO: x3 e moedas; BLOCO SURPRESA: baú grande
-    coinsMsg.length = 0; ob.nextSpecial = 'gold'; ob.renew(); const w3 = me.wool; await hitBlock(); await until(() => me.wool > w3, 3000, 'quebrou o dourado'); assert.equal(me.wool - w3, SPECIALS.gold.mult * PICKS[0].mult, 'dourado rende x3'); assert.ok(coinsMsg.some((c) => c.why === 'bloco dourado'), 'dourado dá moedas');
-    loots.length = 0; ob.nextSpecial = 'surprise'; ob.renew(); await hitBlock(); await until(() => loots.some((l) => l.big), 3000, 'baú surpresa grande');
-    // chefe é mais forte com mais jogadores e a picareta aumenta o dano
-    me.pick = 4; ob.startBoss(); await until(() => H.state.bossHp > 0, 3000, 'barra do chefe'); const hp0 = H.state.bossHp; bossHits.length = 0; await hitBlock(); await until(() => bossHits.length >= 1, 3000, 'golpe com picareta de diamante'); assert.equal(bossHits[0].dmg, PICKS[4].mult, 'picareta de diamante dá 6 de dano'); assert.equal(H.state.bossHp, hp0 - PICKS[4].mult);
-    // vitória só depois do chefe final; recomeço volta tudo ao início (ilha, picareta, fase)
-    ob.boss = null; Object.assign(ob.state, { bossHp: 0, bossMax: 0, special: '' }); ob.ph = OB_PHASES.length - 1; ob.grow(ob.ph); ob.renew(); ob.breaks = OB_PHASES.at(-1).until - 1; me.pick = 4; await wait(150); await hitBlock(); await until(() => ob.boss && ob.ph === 4, 3000, 'chefe final');
-    assert.equal(H.state.phase, 'playing', 'ainda não venceu: falta o chefe final'); for (let k = 0; k < 40 && H.state.phase !== 'ended'; k++) await hitBlock(); await until(() => H.state.phase === 'ended', 3000, 'vitória');
-    ob.ending = 0.05; await until(() => H.state.phase === 'playing' && ob.breaks === 0 && ob.ph === 0, 3000, 'recomeça'); assert.equal(me.pick, 0, 'picareta volta ao nível 0'); assert.equal(H.state.bossMax, 0);
-    assert.equal(ob.world.get(bl.x, bl.y, bl.z) !== 0, true, 'bloco volta no recomeço'); assert.ok(!ob.world.solid(14, 19, 0) && ob.world.solid(5, 19, 0), 'a ilha volta ao tamanho da fase 1');
-    Object.assign(OB.special, savedSpecial); ob.cdOf = realCd;
-    await H.leave(); await wait(400); console.log('ok one block: ilha que cresce, chefes, picareta, especiais, frenesi, vitória e recomeço');
-  }
+  // ---------- 4e. One Block: testado em test/oneblock.mjs (modo de sobrevivência) ----------
   // ---------- 5. Steal a Pet ----------
   {
     assert.equal(BIOMES.length, 11); assert.equal(PETS.length, 83);

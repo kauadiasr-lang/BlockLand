@@ -37,6 +37,11 @@ export class ChunkManager {
     if (ly === 0) this.dirty.add(this.key(cx, cy - 1, cz)); if (ly === CS - 1) this.dirty.add(this.key(cx, cy + 1, cz));
     if (lz === 0) this.dirty.add(this.key(cx, cy, cz - 1)); if (lz === CS - 1) this.dirty.add(this.key(cx, cy, cz + 1));
   }
+  // refaz só os pedaços do mapa que cruzam a caixa (luz que mudou perto de um bloco)
+  markBox(x0, y0, z0, x1, y1, z1) {
+    const w = this.world, f = (v, a) => Math.floor((v - w.min[a]) / CS);
+    for (let cy = Math.max(0, f(y0, 1)); cy <= f(y1, 1); cy++) for (let cz = Math.max(0, f(z0, 2)); cz <= f(z1, 2); cz++) for (let cx = Math.max(0, f(x0, 0)); cx <= f(x1, 0); cx++) this.dirty.add(this.key(cx, cy, cz));
+  }
   buildAll() {
     const w = this.world;
     for (let cy = 0; cy < Math.ceil(w.size[1] / CS); cy++) for (let cz = 0; cz < Math.ceil(w.size[2] / CS); cz++) for (let cx = 0; cx < Math.ceil(w.size[0] / CS); cx++) this.dirty.add(this.key(cx, cy, cz));
@@ -57,17 +62,50 @@ export class ChunkManager {
     if (old) { old.forEach((m) => { this.group.remove(m); m.geometry.dispose(); }); this.meshes.delete(key); }
     const x0 = w.min[0] + cx * CS, y0 = w.min[1] + cy * CS, z0 = w.min[2] + cz * CS;
     if (x0 >= w.min[0] + w.size[0] || y0 >= w.min[1] + w.size[1] || z0 >= w.min[2] + w.size[2] || cx < 0 || cy < 0 || cz < 0) return;
-    const pos = [], uvs = [], cols = [], idx = [];
+    const pos = [], uvs = [], cols = [], idx = [], bls = []; // bls: luz do bloco (0..1) por vértice, para a tocha iluminar de noite
+    const lm = w.lightMap, lightOf = (x, y, z) => (lm ? Math.min(1, lm.blockLight(x, y, z) / 15) : 1);
     const wpos = [], wuv = [], wcol = [], widx = [];
     const opaque = (x, y, z) => { const id = w.get(x, y, z); return id !== 0 && !isTransparent(id); };
+    // caixa livre (tocha, cerca): b = [x0,y0,z0,x1,y1,z1] em coordenadas do bloco; `map` recorta a textura: por padrão usa as mesmas coordenadas do bloco
+    let boxLight = 1;
+    const box = (x, y, z, b, tex, map) => {
+      const [u0, v0, u1, v1] = rect(tex), [X0, Y0, Z0, X1, Y1, Z1] = b, tu = (a) => u0 + (u1 - u0) * a, tv = (a) => v0 + (v1 - v0) * a;
+      const faces = [
+        [[[X1, Y0, Z0], [X1, Y1, Z0], [X1, Y1, Z1], [X1, Y0, Z1]], [[Z0, Y0], [Z0, Y1], [Z1, Y1], [Z1, Y0]], 0.8],
+        [[[X0, Y0, Z1], [X0, Y1, Z1], [X0, Y1, Z0], [X0, Y0, Z0]], [[Z1, Y0], [Z1, Y1], [Z0, Y1], [Z0, Y0]], 0.8],
+        [[[X0, Y1, Z1], [X1, Y1, Z1], [X1, Y1, Z0], [X0, Y1, Z0]], [[X0, Z1], [X1, Z1], [X1, Z0], [X0, Z0]], 1],
+        [[[X0, Y0, Z0], [X1, Y0, Z0], [X1, Y0, Z1], [X0, Y0, Z1]], [[X0, Z0], [X1, Z0], [X1, Z1], [X0, Z1]], 0.5],
+        [[[X1, Y0, Z1], [X1, Y1, Z1], [X0, Y1, Z1], [X0, Y0, Z1]], [[X1, Y0], [X1, Y1], [X0, Y1], [X0, Y0]], 0.7],
+        [[[X0, Y0, Z0], [X0, Y1, Z0], [X1, Y1, Z0], [X1, Y0, Z0]], [[X0, Y0], [X0, Y1], [X1, Y1], [X1, Y0]], 0.7],
+      ];
+      faces.forEach(([cs, uv, k], fi) => {
+        const base = pos.length / 3;
+        cs.forEach((c, i) => { pos.push(x + c[0], y + c[1], z + c[2]); const m = map ? map(fi, uv[i]) : uv[i]; uvs.push(tu(m[0]), tv(m[1])); cols.push(k, k, k); bls.push(boxLight); });
+        idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+      });
+    };
+
     for (let y = y0; y < Math.min(y0 + CS, w.min[1] + w.size[1]); y++) for (let z = z0; z < Math.min(z0 + CS, w.min[2] + w.size[2]); z++) for (let x = x0; x < Math.min(x0 + CS, w.min[0] + w.size[0]); x++) {
       const id = w.get(x, y, z); if (!id) continue;
       const def = BLOCKS[id]; if (!def) continue;
 
+      boxLight = def.emissive ? 1 : lightOf(x, y, z);
+      if (def.shape === 'torch') { // poste fino de 2/16 com a chama no topo; a textura inteira (cabo + chama) é esticada nele
+        box(x, y, z, [0.4375, 0, 0.4375, 0.5625, 0.625, 0.5625], def.tex[0], (fi, [a, b]) => (fi === 2 || fi === 3 ? [0.4375 + (a - 0.4375), 0.8 + (b - 0.4375) * 0.8] : [0.4375 + (a - (fi < 2 ? 0.4375 : 0.4375)) * 1, b / 0.625 * 0.92]));
+        continue;
+      }
+      if (def.shape === 'fence') { // poste + travessas até as cercas e blocos sólidos vizinhos
+        box(x, y, z, [0.375, 0, 0.375, 0.625, 1, 0.625], def.tex[0]);
+        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nid = w.get(x + dx, y, z + dz); if (!(nid === B.FENCE || (nid && !isTransparent(nid)))) continue;
+          for (const [ya, yb] of [[0.375, 0.5625], [0.75, 0.9375]]) box(x, y, z, dx ? [dx > 0 ? 0.625 : 0, ya, 0.4375, dx > 0 ? 1 : 0.375, yb, 0.5625] : [0.4375, ya, dz > 0 ? 0.625 : 0, 0.5625, yb, dz > 0 ? 1 : 0.375], def.tex[0]);
+        }
+        continue;
+      }
       if (def.cross) { // plantas em cruz (duas faces diagonais), levemente deslocadas por posição
         const [u0, v0, u1, v1] = rect(def.tex[0]), h = hash3(x, y, z), ox = ((h & 15) / 15 - 0.5) * 0.3, oz = (((h >> 4) & 15) / 15 - 0.5) * 0.3, base = pos.length / 3;
         const quads = [[[0, 0, 0], [1, 0, 1], [1, 1, 1], [0, 1, 0]], [[0, 0, 1], [1, 0, 0], [1, 1, 0], [0, 1, 1]]];
-        quads.forEach((q, qi) => { const b = base + qi * 4; q.forEach((c, i) => { pos.push(x + c[0] + ox, y + c[1], z + c[2] + oz); uvs.push(i === 0 || i === 3 ? u0 : u1, i < 2 ? v0 : v1); cols.push(1, 1, 1); }); idx.push(b, b + 1, b + 2, b, b + 2, b + 3, b, b + 2, b + 1, b, b + 3, b + 2); });
+        quads.forEach((q, qi) => { const b = base + qi * 4; q.forEach((c, i) => { pos.push(x + c[0] + ox, y + c[1], z + c[2] + oz); uvs.push(i === 0 || i === 3 ? u0 : u1, i < 2 ? v0 : v1); cols.push(1, 1, 1); bls.push(lightOf(x, y, z)); }); idx.push(b, b + 1, b + 2, b, b + 2, b + 3, b, b + 2, b + 1, b, b + 3, b + 2); });
         continue;
       }
       if (def.water) { // superfície de água: um pouco abaixo do topo do bloco
@@ -102,14 +140,14 @@ export class ChunkManager {
           }
           ao.push(a);
           const k = def.emissive ? 1.08 : f.sh * AO[a];
-          cols.push(k, k, k);
+          cols.push(k, k, k); bls.push(def.emissive ? 1 : lightOf(x + f.n[0], y + f.n[1], z + f.n[2]));
         }
         if (ao[0] + ao[2] < ao[1] + ao[3]) idx.push(base + 1, base + 2, base + 3, base + 1, base + 3, base);
         else idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
       }
     }
     const made = [];
-    const mesh = (p, u, c, i, m) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(i); g.computeBoundingSphere(); const o = new THREE.Mesh(g, m); this.group.add(o); made.push(o); return o; };
+    const mesh = (p, u, c, i, m) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); if (m === this.material) g.setAttribute('bl', new THREE.Float32BufferAttribute(bls, 1)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(i); g.computeBoundingSphere(); const o = new THREE.Mesh(g, m); this.group.add(o); made.push(o); return o; };
     if (idx.length) mesh(pos, uvs, cols, idx, this.material);
     if (widx.length) { const o = mesh(wpos, wuv, wcol, widx, this.waterMat); o.renderOrder = 2; }
     if (made.length) this.meshes.set(key, made);

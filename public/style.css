@@ -289,3 +289,17 @@ body.editing #hotbar, body.editing #help, body.editing #adminChip { display: non
 #obFrenzy { position: absolute; top: 112px; right: 22px; padding: 4px 14px; text-align: center; background: var(--ink2); border: 4px solid #6cf0ff; border-radius: 12px; box-shadow: 0 0 22px #6cf0ff; animation: pulse 0.7s ease-in-out infinite; pointer-events: none; }
 #obFrenzy b { display: block; font-weight: 400; font-size: 20px; color: #6cf0ff; } #obFrenzy span { font-size: 15px; color: #fff; }
 body.touch #obBoss { top: 58px; transform: translateX(-50%) scale(.8); transform-origin: top center; } body.touch #obFrenzy { top: 62px; right: 70px; transform: scale(.75); transform-origin: top right; }
+
+/* One Block (sobrevivência): fome, barra de mineração, itens recebidos e inventário */
+#res img.food { width: 22px; height: 22px; image-rendering: pixelated; margin-right: 1px; } #res img.food.half { opacity: .6; filter: saturate(.7); } #res img.food.empty { opacity: .28; filter: grayscale(1) brightness(.6); }
+#obMine { position: absolute; left: 50%; top: calc(50% + 34px); transform: translateX(-50%); width: 120px; height: 10px; background: var(--ink2); border: 3px solid var(--ink); border-radius: 8px; overflow: hidden; pointer-events: none; }
+#obMine u { display: block; height: 100%; width: 0; background: linear-gradient(#ffe27a, #f2a52a); }
+#obGot { position: absolute; left: 14px; bottom: 120px; display: flex; flex-direction: column; gap: 4px; pointer-events: none; }
+#obGot .gotrow { display: flex; align-items: center; gap: 6px; background: var(--ink2); border: 3px solid var(--ink); border-radius: 10px; padding: 2px 10px 2px 4px; color: #fff; font-size: 16px; animation: pop .25s ease-out; } #obGot .gotrow img { width: 26px; height: 26px; image-rendering: pixelated; } #obGot .gotrow b { color: #ffe27a; font-weight: 400; }
+#obInv { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(560px, 92vw); max-height: 70vh; overflow: auto; background: rgba(20,24,40,.96); border: 5px solid var(--ink); border-radius: 16px; padding: 14px; }
+#obInv .obtitle { font-size: 24px; margin-bottom: 10px; color: #fff; } #obInv .obtitle small { font-size: 13px; color: #aab; }
+#obInv .obgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 8px; }
+#obInv .obitem { position: relative; aspect-ratio: 1; background: #2c3354; border: 3px solid #121626; border-radius: 10px; cursor: pointer; display: flex; align-items: center; justify-content: center; } #obInv .obitem:hover { background: #3a4470; } #obInv .obitem.hot { border-color: #ffe27a; }
+#obInv .obitem img { width: 74%; image-rendering: pixelated; } #obInv .obitem small { position: absolute; right: 4px; bottom: 1px; font-size: 14px; color: #fff; text-shadow: 0 1px 0 #000; } #obInv .obempty { grid-column: 1 / -1; color: #aab; padding: 18px; text-align: center; }
+body.touch #obGot { bottom: 150px; }
+@keyframes pop { from { transform: translateX(-12px); opacity: 0; } to { transform: none; opacity: 1; } }

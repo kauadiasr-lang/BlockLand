@@ -23,6 +23,7 @@ defineTypes(Player, {
   coins: 'number', plot: 'number', lockLeft: 'number', holding: 'string', income: 'number',
   gold: 'number', apples: 'number', tnt: 'number', finals: 'number', bedsBroken: 'number', shield: 'number',
   rebirths: 'number', boost: 'number', cloak: 'number', stolenBy: 'string', quests: 'string', dex: 'string', stun: 'number', upg: 'number', luck: 'number', role: 'string', gun: 'number', pick: 'number',
+  inv: 'string', sel: 'number', food: 'number', mine: 'number', // One Block: inventário ("id:n,id:n"), slot da hotbar, fome e progresso de mineração (0..1)
 });
 export class Trap extends Schema {}
 defineTypes(Trap, { x: 'number', z: 'number', owner: 'string' });
@@ -34,14 +35,19 @@ export class Pet extends Schema {}
 defineTypes(Pet, { type: 'number', size: 'number', mut: 'number', owner: 'string', slot: 'number', holder: 'string', fav: 'number' });
 export class TeamState extends Schema {}
 defineTypes(TeamState, { bed: 'boolean', alive: 'number', members: 'number', sharp: 'number', prot: 'number', forge: 'number' });
+// One Block (sobrevivência): mobs (vaca, ovelha, galinha, zumbi, creeper) e pilhas de itens (morte, drops)
+export class Mob extends Schema {}
+defineTypes(Mob, { type: 'number', x: 'number', y: 'number', z: 'number', ry: 'number', hp: 'number', st: 'number', sw: 'number' }); // st: bits 1 andando, 2 machucado, 4 fusível (creeper), 8 pegando fogo, 16 comendo
+export class Pile extends Schema {}
+defineTypes(Pile, { x: 'number', y: 'number', z: 'number', kind: 'string', items: 'string', ttl: 'number' });
 export class GameState extends Schema {
-  constructor() { super(); this.players = new MapSchema(); this.teams = new MapSchema(); this.pets = new MapSchema(); this.offers = new MapSchema(); this.orbs = new MapSchema(); this.traps = new MapSchema(); }
+  constructor() { super(); this.players = new MapSchema(); this.teams = new MapSchema(); this.pets = new MapSchema(); this.offers = new MapSchema(); this.orbs = new MapSchema(); this.traps = new MapSchema(); this.mobs = new MapSchema(); this.piles = new MapSchema(); }
 }
 defineTypes(GameState, {
-  players: { map: Player }, teams: { map: TeamState }, pets: { map: Pet }, offers: { map: Offer }, orbs: { map: Orb }, traps: { map: Trap },
+  players: { map: Player }, teams: { map: TeamState }, pets: { map: Pet }, offers: { map: Offer }, orbs: { map: Orb }, traps: { map: Trap }, mobs: { map: Mob }, piles: { map: Pile },
   phase: 'string', timer: 'number', serverTime: 'number', winner: 'string', info: 'string', order: 'string',
   event: 'string', eventLeft: 'number', bwEvent: 'string', bwEventIn: 'number', crateOn: 'number', crateX: 'number', crateZ: 'number',
-  bossHp: 'number', bossMax: 'number', special: 'string', frenzy: 'number', // One Block: vida do chefe, bloco especial atual e tempo de frenesi
+  tod: 'number', // One Block: hora do dia (0..1)
 });
 
 const TICK = 30;
