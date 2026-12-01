@@ -369,14 +369,14 @@ function buildFish(rig) {
 }
 
 function buildFrog(rig) {
-  const { def } = rig, o = rig.o, body = new THREE.Group(); rig.root.add(body);
+  const o = rig.o, body = new THREE.Group(); rig.root.add(body);
   rig.add(body, ell(0.4, 0.3, 0.44, 32), rig.mBody, [0, 0.32, -0.02]);
   const head = new THREE.Group(); head.position.set(0, 0.5, 0.3); body.add(head);
   rig.add(head, ell(0.42, 0.26, 0.3, 32), rig.mBody, [0, 0, 0]);
   [-1, 1].forEach((s) => rig.add(head, ell(0.14, 0.14, 0.14), rig.mBody, [s * 0.2, 0.2, 0.05]));
   rig.eyes(head, [0, 0.24, 0.12], 0.2, 0.085);
   rig.smile(head, [0, -0.06, 0.28], 0.1); rig.blush(head, [0, -0.04, 0.26], 0.3, 0.06);
-  if (o.gills) [-1, 1].forEach((s) => [0, 1, 2].forEach((i) => { const g = rig.add(head, tube([[0, 0, 0], [s * 0.12, 0.05 + i * 0.07, -0.02], [s * 0.24, 0.1 + i * 0.12, -0.04]], 0.018, 10, 6, 0.6), rig.mC3, [s * 0.34, -0.02 + i * 0.03, 0.0], [0, 0, 0]); rig.add(head, ell(0.04, 0.04, 0.04), rig.mC3, [s * (0.58 + 0.0), 0.08 + i * 0.12 + i * 0.03, -0.04], [0, 0, 0], { outline: false }); }));
+  if (o.gills) [-1, 1].forEach((s) => [0, 1, 2].forEach((i) => { rig.add(head, tube([[0, 0, 0], [s * 0.12, 0.05 + i * 0.07, -0.02], [s * 0.24, 0.1 + i * 0.12, -0.04]], 0.018, 10, 6, 0.6), rig.mC3, [s * 0.34, -0.02 + i * 0.03, 0.0], [0, 0, 0]); rig.add(head, ell(0.04, 0.04, 0.04), rig.mC3, [s * (0.58 + 0.0), 0.08 + i * 0.12 + i * 0.03, -0.04], [0, 0, 0], { outline: false }); }));
   if (o.crown) crownMesh(rig, head, [0, 0.36, 0], 1);
   [-1, 1].forEach((s) => { rig.add(body, ell(0.12, 0.09, 0.2), rig.mC1, [s * 0.34, 0.1, 0.2], [0, s * 0.3, 0]); rig.add(body, ell(0.14, 0.1, 0.24), rig.mC1, [s * 0.36, 0.1, -0.2], [0, -s * 0.3, 0]); });
   rig.add(body, tube([[0, 0.2, -0.38], [0, 0.18, -0.6], [0.0, 0.3, -0.78]], 0.07, 14, 8, 0.2), rig.mC1, [0, 0, 0]);
@@ -433,7 +433,7 @@ function buildSpider(rig) {
 }
 
 function buildRobot(rig) {
-  const { def } = rig, o = rig.o, body = new THREE.Group(); rig.root.add(body);
+  const { def } = rig, body = new THREE.Group(); rig.root.add(body);
   const metal = toon(def.c1), light = toon(def.c3, { emissive: def.c3, ei: 0.9 });
   rig.add(body, ell(0.34, 0.36, 0.3, 28), metal, [0, 0.55, 0]);
   rig.add(body, ell(0.14, 0.14, 0.06), light, [0, 0.55, 0.28], [0, 0, 0], { outline: false });
@@ -453,7 +453,6 @@ function decorateRarity(rig, rarity, name) {
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.7, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.55, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.01; root.add(ring);
     rig.anim.push((dt, t) => { ring.material.opacity = 0.35 + Math.sin(t * 3) * 0.2; ring.scale.setScalar(1 + Math.sin(t * 3) * 0.05); });
   }
-  const orbs = rarity >= 4 ? [0, 2, 3, 4, 6][Math.min(4, rarity - 3 + (rarity >= 6 ? 1 : 0))] || 2 : 0;
   const n = rarity === 4 ? 2 : rarity === 5 ? 3 : rarity >= 6 ? 5 : 0;
   const list = [];
   for (let i = 0; i < n; i++) { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.06, 0), new THREE.MeshBasicMaterial({ color: col })); root.add(m); list.push(m); }
@@ -489,7 +488,7 @@ function sparkle(color, size = 0.05) { return new THREE.Mesh(new THREE.Octahedro
 
 function applyMutation(rig, mut, box) {
   if (!mut) return;
-  const m = MUTATIONS[mut], root = rig.root, tint = C(m.color);
+  const m = MUTATIONS[mut], root = rig.root;
   const mats = new Set(), meshes = [];
   root.traverse((o) => { if (o.isMesh && !o.userData.keep && o.material !== outlineMat && o.material.isMeshToonMaterial && !o.material.transparent) { meshes.push(o); mats.add(o.material); } });
   const lum = new Map(); mats.forEach((mt) => { const c = mt.color; lum.set(mt, 0.55 + 0.45 * (0.3 * c.r + 0.59 * c.g + 0.11 * c.b)); });

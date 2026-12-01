@@ -82,8 +82,8 @@ const P = {
   cobble(t, v) {
     const pts = Array.from({ length: 11 }, () => [t.r() * TILE, t.r() * TILE, 0.82 + t.r() * 0.3]);
     t.fill((x, y) => {
-      let d1 = 1e9, d2 = 1e9, k = 0, kk = 1;
-      for (const [px, py, l] of pts) for (const ox of [-TILE, 0, TILE]) for (const oy of [-TILE, 0, TILE]) { const d = Math.hypot(x - px - ox, y - py - oy); if (d < d1) { d2 = d1; d1 = d; kk = l; k = d; } else if (d < d2) d2 = d; }
+      let d1 = 1e9, d2 = 1e9, kk = 1;
+      for (const [px, py, l] of pts) for (const ox of [-TILE, 0, TILE]) for (const oy of [-TILE, 0, TILE]) { const d = Math.hypot(x - px - ox, y - py - oy); if (d < d1) { d2 = d1; d1 = d; kk = l; } else if (d < d2) d2 = d; }
       const edge = d2 - d1; const base = mul(rgb('#8d8e96'), kk); const lit = (x + y) % 5 === 0 ? 8 : 0;
       return edge < 1.7 ? rgb('#4a4a52') : add(base, lit + (edge < 3 ? -10 : 6) + (t.r() - 0.5) * 8);
     });

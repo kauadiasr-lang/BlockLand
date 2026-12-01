@@ -305,7 +305,7 @@ try {
   console.log('ok loja, colocar e quebrar blocos');
 
   // combate: teleporta Bruno para 2 blocos de Alice, de frente
-  const face = () => { const a = pa(); A.send('input', { mx: 0, mz: 0, ay: -Math.PI / 2, ap: Math.atan2(-0.7, 2), ry: 0 }); };
+  const face = () => { A.send('input', { mx: 0, mz: 0, ay: -Math.PI / 2, ap: Math.atan2(-0.7, 2), ry: 0 }); };
   assert.ok(pb().shield > 0, 'proteção de spawn ativa');
   room.state.players.forEach((p) => (p.shield = 0));
   room.teleport(Bb.sessionId, { x: pa().x + 2, y: pa().y, z: pa().z });
@@ -492,7 +492,7 @@ try {
     const isl = sw.island.get(H.sessionId), sp = sw.meta.spawns[isl]; assert.ok(Math.hypot(me.x - sp.x, me.z - sp.z) < 1, 'começa na sua ilha');
     // baú: longe nega, perto dá itens e some
     const ch = sw.meta.chests.find((c) => Math.hypot(c.x + 0.5 - sp.x, c.z + 0.5 - sp.z) < 6 && c.tier === 1) || sw.meta.chests[0];
-    let loot = null, dn = ''; H.onMessage('loot', (m) => (loot = m)); H.onMessage('deny', (m) => (dn = m.text));
+    let loot = null; H.onMessage('loot', (m) => (loot = m)); H.onMessage('deny', () => {});
     sw.teleport(H.sessionId, { x: 0.5, y: 31, z: 12.5 }); await wait(250); H.send('openChest', { x: ch.x, y: ch.y, z: ch.z }); await wait(300); assert.ok(!loot && sw.world.get(ch.x, ch.y, ch.z) === B.CHEST, 'longe do baú: nada acontece');
     { const ux = sp.x - (ch.x + 0.5), uz = sp.z - (ch.z + 0.5), ul = Math.hypot(ux, uz) || 1; sw.teleport(H.sessionId, { x: ch.x + 0.5 + (ux / ul) * 2, y: ch.y, z: ch.z + 0.5 + (uz / ul) * 2 }); } await wait(250); const w0 = me.wool + me.apples + me.tnt + me.obsidian + me.sword + me.armor;
     H.send('openChest', { x: ch.x, y: ch.y, z: ch.z }); await until(() => loot, 3000, 'abriu o baú'); assert.equal(loot.items.length, 3, '3 itens por baú'); assert.equal(sw.world.get(ch.x, ch.y, ch.z), B.AIR, 'baú some depois de aberto');

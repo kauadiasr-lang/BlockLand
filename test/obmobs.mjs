@@ -40,7 +40,7 @@ try {
   // ---- à noite: só monstros, só no escuro; a tocha afasta ----
   night(); clear(); ob.setBlock(8, 20, 8, B.TORCH); ob.setBlock(-8, 20, -8, B.TORCH); await wait(100); tries = 0; while (M.count(true) < 6 && tries++ < 800) M.trySpawn();
   assert.ok(M.count(true) >= 4, 'monstros nascem de noite (' + M.count(true) + ')'); assert.equal(M.count(false), 0, 'sem animais de noite');
-  for (const m of M.list.values()) { const l = ob.lightAt(Math.floor(m.body.x), Math.floor(m.body.y), Math.floor(m.body.z)); assert.ok(l <= 7, `monstro nasceu num lugar escuro (luz ${l})`); assert.ok(m.type === MOB.ZOMBIE || m.type === MOB.POD); assert.ok(Math.hypot(m.body.x - 8, m.body.z - 8) > 5 && Math.hypot(m.body.x + 8, m.body.z + 8) > 5, 'longe das tochas'); }
+  for (const m of M.list.values()) { const l = ob.lightAt(Math.floor(m.body.x), Math.floor(m.body.y), Math.floor(m.body.z)); assert.ok(l <= 7, `monstro nasceu num lugar escuro (luz ${l})`); assert.ok(m.type === MOB.ZOMBIE || m.type === MOB.POD); assert.ok(Math.hypot(m.body.x - 8, m.body.z - 8) > 4.5 && Math.hypot(m.body.x + 8, m.body.z + 8) > 4.5, 'longe das tochas (a luz anda em Manhattan: 7 na diagonal = 4,95)'); }
   console.log('ok nascimento: animais de dia na grama com luz; monstros só no escuro à noite, longe das tochas');
 
   // ---- vaca: foge quando machucada; espada dá mais dano; ao morrer solta couro e carne numa pilha ----

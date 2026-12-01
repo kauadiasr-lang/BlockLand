@@ -33,7 +33,7 @@ try {
   br.target = enemy.id; br.mode = 'raid'; br.modeT = 0; br.side = 0;
   const rim = [enemy.cx - Math.sign(enemy.cx) * 10.4, enemy.cz - Math.sign(enemy.cz) * 10.4]; // lado da frente da ilha (virado para o centro)
   rb.teleport(id, { x: rim[0] + (enemy.cx ? 0 : 0.5), y: 30, z: rim[1] + (enemy.cz ? 0 : 0.5) });
-  const shield0 = enemy.shield.length, before = q.kills + 0;
+  const shield0 = enemy.shield.length;
   let t = 0; while (rb.state.teams.get(enemy.id)?.bed && t < 40) { step(1); t++; }
   assert.ok(!rb.state.teams.get(enemy.id).bed, `o robô quebrou a cama de ${enemy.id} (${t}s)`);
   assert.ok(enemy.shield.some(([x, y, z]) => rb.world.get(x, y, z) === 0), 'para chegar à cama ele quebrou parte do escudo de lã');
