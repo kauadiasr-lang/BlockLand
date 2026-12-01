@@ -254,10 +254,22 @@ function serverTime() {
   return performance.now() / 1000 + (G.tOff ?? 0);
 }
 
+// tela de carregamento: esconde o menu e o HUD e mostra o nome do jogo (a câmera continua orbitando atrás)
+const LOAD_TIPS = ['Dica: aperte o botão ☰ ou ESC para abrir o menu.', 'Dica: o servidor gratuito pode demorar até 1 minuto para acordar.', 'Dica: use o chat (T) para falar com os outros jogadores.'];
+let loadT0 = 0;
+function showLoading(name) {
+  G.loading = true; loadT0 = performance.now(); G.inGame = false; G.keys = {}; $('menu').classList.add('hidden'); $('hud').classList.add('hidden'); document.exitPointerLock?.();
+  $('ldName').textContent = name; $('ldTip').textContent = LOAD_TIPS[Math.floor(Math.random() * LOAD_TIPS.length)]; const el = $('loading'); el.classList.remove('hidden', 'fade');
+}
+function hideLoading(instant, then) {
+  const el = $('loading'); const done = () => { el.classList.add('hidden'); el.classList.remove('fade'); };
+  if (instant) { G.loading = false; done(); return; }
+  setTimeout(() => { G.loading = false; then?.(); el.classList.add('fade'); setTimeout(done, 380); }, Math.max(0, 900 - (performance.now() - loadT0))); // fica pelo menos ~1s para não piscar; o jogo começa quando a tela some
+}
 async function connect(roomName) {
   if (G.switching) return;
-  G.switching = true;
-  const pb = $('playBtn'), pbText = pb.textContent, slow = setTimeout(() => { if (G.switching) $('menuSub').textContent = 'Conectando ao servidor... se ele estava dormindo, pode levar até 1 minuto.'; }, 4000);
+  G.switching = true; showLoading(LEVELS[roomName]?.name || 'Blocky Land');
+  const pb = $('playBtn'), pbText = pb.textContent, slow = setTimeout(() => { if (G.switching) { $('menuSub').textContent = 'Conectando ao servidor... se ele estava dormindo, pode levar até 1 minuto.'; $('ldTip').textContent = 'Acordando o servidor... pode levar até 1 minuto.'; } }, 4000);
   pb.disabled = true; pb.textContent = 'Conectando...';
   try {
     if (!G.client) G.client = new Colyseus.Client(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`);
@@ -327,9 +339,9 @@ async function connect(roomName) {
       if (G.retry <= 3 && mode) { showMenu(`Conexão perdida. Tentando reconectar (${G.retry}/3)...`); setTimeout(() => { if (!G.room) connect(mode).catch(() => showMenu('Não foi possível reconectar. Clique em Jogar para voltar.')); }, 1500 * G.retry); }
       else showMenu('Conexão perdida. Clique em Jogar para voltar.');
     } });
-    startGame();
+    hideLoading(false, startGame);
   } catch (e) {
-    console.error(e); showMenu('Não foi possível conectar ao servidor' + (typeof e?.message === 'string' && e.message ? ': ' + e.message : ' (ele pode estar offline ou acordando). Tente de novo em instantes.'));
+    console.error(e); hideLoading(true); showMenu('Não foi possível conectar ao servidor' + (typeof e?.message === 'string' && e.message ? ': ' + e.message : ' (ele pode estar offline ou acordando). Tente de novo em instantes.'));
   } finally { G.switching = false; clearTimeout(slow); pb.disabled = false; pb.textContent = pbText; }
 }
 function clearPlayers() {
@@ -689,7 +701,7 @@ function frame(now) {
   seaTex.offset.set(clock * 0.012, clock * 0.007); animateWater(clock); G.shaders?.forEach((m) => (m.uniforms.t.value = clock)); G.portalsFx?.update(dt, clock, !!G.room);
   const room = G.room;
 
-  if (room && G.body && G.world) {
+  if (room && G.body && G.world && !G.loading) {
     const me = room.state.players.get(room.sessionId);
     const t = serverTime(), boxes = getBoxes(G.meta, t);
     const inp = G.inGame && !G.chatOpen && !G.shopOpen && !(room.state.players.get(room.sessionId)?.stun > 0) ? readInput() : { mx: 0, mz: 0, jump: false, down: false };
@@ -791,8 +803,10 @@ function frame(now) {
   } else {
     // fundo do menu: câmera orbitando o Hub
     if (!G.world) setupWorld('hub');
-    const a = clock * 0.12;
-    camera.position.set(Math.sin(a) * 30, 30, Math.cos(a) * 30); camera.lookAt(0, 19, -2); view.visible = false; outline.visible = false;
+    if (G.loading) $('hud').classList.add('hidden'); // durante o carregamento nenhuma interface aparece
+    const a = clock * 0.12, sp = G.loading && G.meta?.spawn;
+    if (sp) { camera.position.set(sp.x + Math.sin(a) * 24, sp.y + 12, sp.z + Math.cos(a) * 24); camera.lookAt(sp.x, sp.y - 1, sp.z); }
+    else { camera.position.set(Math.sin(a) * 30, 30, Math.cos(a) * 30); camera.lookAt(0, 19, -2); } view.visible = false; outline.visible = false;
     G.cm.flush(8);
   }
   sky.position.copy(camera.position); sun.position.set(camera.position.x + 150, camera.position.y + 190, camera.position.z - 120);
