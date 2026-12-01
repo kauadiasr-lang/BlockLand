@@ -7,6 +7,7 @@ import { CFG } from '../shared/physics.js';
 import { OB_TOP, OB_PHASES, phaseIndexOf, LOOT } from '../shared/oneblock.js';
 import { MobManager } from './obmobs.js';
 import { CraftSystem } from './obcraft.js';
+import { GrowthSystem } from './obgrow.js';
 import { IT, ITEMS, MAX_STACK, MAX_TYPES, HOTBAR, PLANT, INTERACTIVE, mineInfo, dropsOf, toolOf, itemName, isBlockItem, LightMap, DAY, isNight, skyLevel, HUNGER, DEATH_PILE_SECS } from '../shared/survival.js';
 
 export const OB = { reach: 5.6, respawn: 3, goal: OB_PHASES.at(-1).until };
@@ -28,6 +29,7 @@ export class OneBlockRoom extends BaseRoom {
     this.onMessage('sel', (c, m) => { const p = this.state.players.get(c.sessionId); if (p) p.sel = Math.max(0, Math.min(HOTBAR - 1, Math.floor(m?.i) || 0)); });
     this.onMessage('invMove', (c, m) => this.invMove(c.sessionId, Math.floor(m?.id), Math.floor(m?.to)));
     this.mobs = new MobManager(this); this.craftSys = new CraftSystem(this);
+    this.growth = new GrowthSystem(this); for (let x = -8; x <= 8; x++) for (let z = -8; z <= 8; z++) for (let y = OB_TOP - 4; y <= OB_TOP + 1; y++) this.growth.track(x, y, z, this.world.get(x, y, z));
     this.onMessage('craft', (c, m) => this.rate(c.sessionId, 'craft', 80) && this.craftSys.craft(c.sessionId, String(m?.id), m?.n));
     this.onMessage('smelt', (c, m) => this.rate(c.sessionId, 'smelt', 80) && this.craftSys.smelt(c.sessionId, Math.floor(m?.id), m?.n));
     this.onMessage('collect', (c) => this.rate(c.sessionId, 'collect', 80) && this.craftSys.collect(c.sessionId));
@@ -209,7 +211,7 @@ export class OneBlockRoom extends BaseRoom {
   giveNoDrop(sid, id, n) { const inv = this.invs.get(sid), have = inv?.get(id) || 0; if (!inv) return n; let room = MAX_STACK - have; if (!have && inv.size >= MAX_TYPES) room = 0; const add = Math.min(n, room); if (add > 0) { inv.set(id, have + add); this.syncInv(sid); this.clientOf(sid)?.send('got', { id, n: add }); } return n - add; }
 
   // ---------------- o mundo anda: relógio, luz, fome, renascimento, pilhas ----------------
-  setBlock(x, y, z, id) { const r = super.setBlock(x, y, z, id); this.lm.dirty = true; return r; }
+  setBlock(x, y, z, id) { const r = super.setBlock(x, y, z, id); this.lm.dirty = true; if (r) this.growth?.track(x, y, z, id); return r; }
   update(dt) {
     this.time += dt; const tod = (this.time / DAY.len) % 1; this.state.tod = tod;
     const night = isNight(tod); if (night !== this.night) { this.night = night; this.broadcast('obDay', { night }); this.chat(night ? 'Anoiteceu... monstros aparecem no escuro. Use tochas!' : 'Amanheceu.'); if (!night) this.sleepers.clear(); }
@@ -225,7 +227,7 @@ export class OneBlockRoom extends BaseRoom {
     this.state.piles.forEach((pile, k) => { pile.ttl -= dt; if (pile.ttl <= 0) this.state.piles.delete(k); });
     this.collectPiles();
     this.lightT += dt; if (this.lightT > 0.5 && this.lm.dirty) { this.lightT = 0; this.lm.update(); }
-    this.mobs.update(dt); this.craftSys.update(dt);
+    this.mobs.update(dt); this.craftSys.update(dt); this.growth.update(dt);
   }
   lightAt(x, y, z) { return this.lm.at(x, y, z, skyLevel(this.state.tod)); }
 }

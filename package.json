@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node server/index.js",
     "build": "esbuild node_modules/colyseus.js/build/esm/index.mjs --bundle --format=iife --global-name=Colyseus --platform=browser --target=es2020 --minify --outfile=public/vendor/colyseus.js",
-    "test": "node tools/check.mjs && node test/run.js && node test/obby-tower.mjs && node test/oneblock.mjs && node test/obmobs.mjs && node test/obcraft.mjs && node test/admin.mjs && node test/bedwars-bots.mjs && node test/bedwars-sim.mjs && node tools/fuzz.mjs",
+    "test": "node tools/check.mjs && node test/run.js && node test/obby-tower.mjs && node test/oneblock.mjs && node test/obmobs.mjs && node test/obcraft.mjs && node test/obgrow.mjs && node test/admin.mjs && node test/bedwars-bots.mjs && node test/bedwars-sim.mjs && node tools/fuzz.mjs",
     "e2e": "node test/e2e.cjs",
     "fuzz": "node tools/fuzz.mjs",
     "soak": "node tools/soak.mjs 60",
