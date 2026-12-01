@@ -9,9 +9,9 @@ const { Server } = colyseus; const { Client: C } = createRequire(import.meta.url
 const minutes = Number(process.argv[2]) || 10;
 class T extends BedwarsRoom { onCreate(o) { super.onCreate(o); globalThis.__bw = this; } }
 const http = createServer(); const gs = new Server({ transport: new transport.WebSocketTransport({ server: http }) }); gs.define('bedwars', T);
-await new Promise((r) => http.listen(2598, r));
+await new Promise((r) => { http.listen(2598, r); });
 const c = new C('ws://localhost:2598'); const me = await c.joinOrCreate('bedwars', { name: 'Parado' }); ['chat', 'phase', 'b', 'blocks', 'reset', 'start', 'kb', 'hurt', 'coins', 'deny', 'bedBroken', 'results', 'kill', 'bwEvent', 'tnt', 'boom', 'bought', 'healed', 'emote'].forEach((k) => me.onMessage(k, () => {}));
-await new Promise((r) => setTimeout(r, 300));
+await new Promise((r) => { setTimeout(r, 300); });
 const rb = globalThis.__bw; rb.startGame();
 const log = []; const origBroadcast = rb.broadcast.bind(rb);
 rb.broadcast = (type, msg) => { if (type === 'chat' && msg.from === '*') log.push(`${(rb.elapsed / 60).toFixed(1)}min ${msg.text}`); return origBroadcast(type, msg); };

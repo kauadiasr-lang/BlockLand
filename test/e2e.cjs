@@ -6,7 +6,7 @@ let chromium; try { ({ chromium } = require('playwright')); } catch { console.lo
 const port = 2688;
 (async () => {
   const srv = spawn('node', ['server/index.js'], { cwd: path.join(__dirname, '..'), env: { ...process.env, PORT: String(port), CRATE_NOW: '1', SAVE_FILE: '/tmp/e2e-saves.json' }, stdio: 'ignore' });
-  await new Promise((r) => setTimeout(r, 2500));
+  await new Promise((r) => { setTimeout(r, 2500); });
   const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const errs = [];
   try {

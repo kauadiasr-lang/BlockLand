@@ -12,7 +12,7 @@ const { Client } = require('colyseus.js');
 const { Server } = colyseus;
 const http = createServer(), gs = new Server({ transport: new transport.WebSocketTransport({ server: http }) });
 class Tracked extends OneBlockRoom { onCreate(o) { super.onCreate(o); globalThis.__ob = this; } } gs.define('oneblock', Tracked);
-await new Promise((r) => http.listen(2597, r));
+await new Promise((r) => { http.listen(2597, r); });
 try {
   const cl = await new Client('ws://localhost:2597').joinOrCreate('oneblock', { name: 'Fazendeiro' }), ob = globalThis.__ob, G = ob.growth;
   ['got', 'kb', 'b', 'blocks', 'obBreak', 'obPhase', 'chat', 'obDay', 'hurt'].forEach((k) => cl.onMessage(k, () => {}));

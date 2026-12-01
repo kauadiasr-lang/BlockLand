@@ -20,7 +20,7 @@ import { makeHistory, record, decide, applyCorrection } from '../shared/reconcil
 const require = createRequire(import.meta.url);
 const { Client } = require('colyseus.js');
 const { Server } = colyseus;
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
 const until = async (fn, ms = 20000, what = '') => { const t = Date.now(); while (!fn()) { if (Date.now() - t > ms) throw new Error('timeout ' + what); await wait(40); } };
 
 process.env.THIEF_OFF = '1'; process.env.SAVE_FILE = '/tmp/claude-0/stealpet-test-saves.json'; try { (await import('node:fs')).unlinkSync(process.env.SAVE_FILE); } catch { /* sem arquivo */ }
@@ -155,7 +155,7 @@ gs.define('stealpet', TrackedSP);
 class TrackedSW extends SkywarsRoom { onCreate(o) { super.onCreate(o); globalThis.__sw = this; } } gs.define('skywars', TrackedSW);
 class TrackedOB extends OneBlockRoom { onCreate(o) { super.onCreate(o); globalThis.__ob = this; } } gs.define('oneblock', TrackedOB);
 class TrackedMM extends MurderRoom { onCreate(o) { super.onCreate(o); globalThis.__mm = this; } } gs.define('murder', TrackedMM);
-await new Promise((r) => httpServer.listen(2599, r));
+await new Promise((r) => { httpServer.listen(2599, r); });
 const client = new Client('ws://localhost:2599');
 const joined = [];
 const join = async (room, name) => { const r = await client.joinOrCreate(room, { name }); ['chat', 'phase', 'b', 'blocks', 'reset', 'start', 'kb', 'hurt', 'coins', 'deny', 'bedBroken', 'results', 'goto', 'hatched', 'stolen', 'returned', 'lost', 'eventStart', 'eventEnd'].forEach((k) => r.onMessage(k, () => {})); joined.push(r); return r; };
@@ -182,6 +182,7 @@ try {
     const [k, orb] = [...hr.state.orbs.entries()][0], v = orb.v, ox = orb.x, oy = orb.y, oz = orb.z; let coin = null; h2.onMessage('coins', (m) => (coin = m));
     hr.teleport(h2.sessionId, { x: ox, y: oy - 1, z: oz }); await until(() => coin, 3000, 'coletou orbe');
     assert.equal(coin.amount, v, 'valor do orbe'); assert.ok(!hr.state.orbs.get(k), 'orbe some ao coletar');
+    hr.teleport(h2.sessionId, hr.world.meta.spawn); await new Promise((r) => { setTimeout(r, 150); }); // sai de cima do orbe: senão ele é coletado de novo no tick em que reaparece
     hr.orbRespawn.forEach((r) => (r.t = 0.01)); await until(() => hr.state.orbs.get(k), 3000, 'orbe volta');
     let em = null; h2.onMessage('emote', (m) => (em = m)); h2.send('emote', { id: 2 }); await until(() => em && em.id === 2 && em.who === h2.sessionId, 3000, 'emote transmitido');
     em = null; await wait(800); h2.send('emote', { id: 9 }); await wait(300); assert.equal(em, null, 'emote inválido ignorado');

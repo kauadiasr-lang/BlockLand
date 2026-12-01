@@ -7,10 +7,10 @@ import { SkywarsRoom } from '../server/skywars.js';
 const { Server } = colyseus; const { Client } = createRequire(import.meta.url)('colyseus.js');
 class T extends SkywarsRoom { onCreate(o) { super.onCreate(o); globalThis.__sw = this; } }
 const http = createServer(); const gs = new Server({ transport: new transport.WebSocketTransport({ server: http }) }); gs.define('skywars', T);
-await new Promise((r) => http.listen(2596, r));
+await new Promise((r) => { http.listen(2596, r); });
 const me = await new Client('ws://localhost:2596').joinOrCreate('skywars', { name: 'Parado' });
 ['chat', 'phase', 'kill', 'results', 'coins', 'loot', 'chestOpened', 'refill', 'b', 'blocks', 'reset', 'hurt', 'kb', 'tnt', 'boom', 'deny', 'healed', 'emote'].forEach((k) => me.onMessage(k, () => {}));
-await new Promise((r) => setTimeout(r, 300));
+await new Promise((r) => { setTimeout(r, 300); });
 const sw = globalThis.__sw, log = []; const ob = sw.broadcast.bind(sw);
 sw.broadcast = (t, m) => { if (t === 'chat' && m.from === '*') log.push(`${sw.elapsed.toFixed(0)}s ${m.text}`); return ob(t, m); };
 let now = Date.now(); Date.now = () => now; const dt = 1 / 30; sw.startGame();

@@ -12,8 +12,8 @@ const { Server } = colyseus; const { Client } = createRequire(import.meta.url)('
 const http = createServer(); const gs = new Server({ transport: new transport.WebSocketTransport({ server: http }) });
 const defs = { hub: HubRoom, obby: ObbyRoom, bedwars: BedwarsRoom, stealpet: StealPetRoom, murder: MurderRoom, skywars: SkywarsRoom, oneblock: OneBlockRoom };
 Object.entries(defs).forEach(([n, c]) => gs.define(n, c));
-await new Promise((r) => http.listen(2595, r));
-const client = new Client('ws://localhost:2595'), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+await new Promise((r) => { http.listen(2595, r); });
+const client = new Client('ws://localhost:2595'), wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
 const bad = []; const onErr = (e) => bad.push(String(e?.stack || e).split('\n').slice(0, 4).join(' | ')); process.on('uncaughtException', onErr); process.on('unhandledRejection', onErr);
 const types = ['input', 'chat', 'place', 'break', 'hit', 'buy', 'upgrade', 'eat', 'buyEgg', 'stealStart', 'steal', 'drop', 'sell', 'lock', 'rebirth', 'gear', 'buyOffer', 'openCrate', 'fuse', 'trap', 'emote', 'shoot', 'openChest', 'foo'];
 const deep = (n) => (n ? { a: deep(n - 1), id: 'x'.repeat(50), x: 1e308 } : 1);

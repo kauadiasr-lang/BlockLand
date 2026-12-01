@@ -11,11 +11,11 @@ process.env.SAVE_FILE = '/tmp/claude-0/soak-saves.json'; process.env.DEV_COINS =
 const { Server } = colyseus; const { Client } = createRequire(import.meta.url)('colyseus.js');
 class T extends StealPetRoom { onCreate(o) { super.onCreate(o); globalThis.__sp = this; } }
 const http = createServer(); const gs = new Server({ transport: new transport.WebSocketTransport({ server: http }) }); gs.define('stealpet', T);
-await new Promise((r) => http.listen(2594, r));
+await new Promise((r) => { http.listen(2594, r); });
 const bad = []; const onErr = (e) => bad.push('EXC ' + String(e?.stack || e).split('\n').slice(0, 4).join(' | ')); process.on('uncaughtException', onErr); process.on('unhandledRejection', onErr);
 const N = 5, secs = Number(process.argv[2]) || 60, meta = buildPetWorld().meta, rnd = (n) => Math.floor(Math.random() * n), pick = (a) => a[rnd(a.length)];
 const clients = []; for (let i = 0; i < N; i++) { const r = await new Client('ws://localhost:2594').joinOrCreate('stealpet', { name: 'Bot' + i, token: 'soaktoken000000' + String(i).padStart(2, '0') + 'xx' }); r.onMessage('*', () => {}); clients.push(r); }
-await new Promise((r) => setTimeout(r, 400));
+await new Promise((r) => { setTimeout(r, 400); });
 const rm = globalThis.__sp; const ids = clients.map((c) => c.sessionId);
 const check = (t) => {
   const st = rm.state, caps = new Map();
@@ -64,7 +64,7 @@ const act = (i) => {
 const ev = { roubos: 0, trocas: 0, fusoes: 0, armadilhas: 0, caixas: 0, renasc: 0 }; const ob = rm.broadcast.bind(rm); rm.broadcast = (ty, m) => { if (ty === 'chat') { const x = m.text || ''; if (x.includes('roubou')) ev.roubos++; else if (x.includes('fizeram uma troca')) ev.trocas++; else if (x.includes('fundiu')) ev.fusoes++; else if (x.includes('armadilha')) ev.armadilhas++; else if (x.includes('caixa misteriosa e ganhou')) ev.caixas++; else if (x.includes('renasceu')) ev.renasc++; } return ob(ty, m); };
 rm.spawnDivine?.(); rm.spawnCrate?.();
 const mem0 = process.memoryUsage().heapUsed; let t = 0; const iv = setInterval(() => { for (let k = 0; k < 6; k++) act(rnd(N)); }, 120); const chk = setInterval(() => { t++; check(t); }, 1000);
-await new Promise((r) => setTimeout(r, secs * 1000)); clearInterval(iv); clearInterval(chk); check(t + 1);
+await new Promise((r) => { setTimeout(r, secs * 1000); }); clearInterval(iv); clearInterval(chk); check(t + 1);
 const pets = rm.state.pets.size; let rb = 0; rm.state.players.forEach((p) => { rb += p.rebirths; });
 console.log(`memória: ${(mem0 / 1e6).toFixed(0)} MB -> ${(process.memoryUsage().heapUsed / 1e6).toFixed(0)} MB (heap)`);
 console.log('eventos:', JSON.stringify(ev), 'pets criados:', rm.nextPet - 1);

@@ -711,7 +711,11 @@ function frame(now) {
     if (frozen) { bd.acc = 0; bd.px = bd.x; bd.py = bd.y; bd.pz = bd.z; }
     else if (flying) advanceFly(bd, inp, dtPhys);
     else advance(bd, press && G.inGame ? { ...inp, press: true } : inp, dtPhys, G.world, boxes);
-    if (now - G.lastSend > 50) { G.lastSend = now; room.send('input', { ...inp, jc: G.jc, ry: G.face, ay: G.yaw, ap: G.pitch }); }
+    // Envia o input assim que uma tecla muda (no mínimo a cada 16 ms) e, parado ou segurando, a cada 50 ms. Antes só saía a cada 50 ms, então
+    // soltar ou trocar uma tecla chegava ao servidor até 50 ms atrasado e o servidor andava um pedaço a mais: era isso que puxava o personagem de volta
+    // ("micro teleporte") e, perto de uma borda, o fazia cair no servidor e voltar ao checkpoint.
+    const ik = `${Math.round(inp.mx * 10)},${Math.round(inp.mz * 10)},${inp.jump ? 1 : 0},${inp.down ? 1 : 0},${G.jc}`;
+    if (now - G.lastSend > 50 || (ik !== G.lastInputKey && now - G.lastSend >= 16)) { G.lastSend = now; G.lastInputKey = ik; room.send('input', { ...inp, jc: G.jc, ry: G.face, ay: G.yaw, ap: G.pitch }); }
 
     if (me) {
       // Reconciliação tolerante a atraso (shared/reconcile.js): o servidor informa onde você ESTAVA; só corrige se essa posição

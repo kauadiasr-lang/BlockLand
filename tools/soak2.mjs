@@ -12,7 +12,7 @@ const { Server } = colyseus; const { Client } = createRequire(import.meta.url)('
 const defs = { hub: HubRoom, obby: ObbyRoom, bedwars: BedwarsRoom, skywars: SkywarsRoom, murder: MurderRoom, oneblock: OneBlockRoom };
 const http = createServer(); const gs = new Server({ transport: new transport.WebSocketTransport({ server: http }) });
 const rooms = {}; for (const [n, C] of Object.entries(defs)) { gs.define(n, class extends C { onCreate(o) { super.onCreate(o); rooms[n] = this; } }); }
-await new Promise((r) => http.listen(2593, r));
+await new Promise((r) => { http.listen(2593, r); });
 const bad = []; const onErr = (e) => bad.push('EXC ' + String(e?.stack || e).split('\n').slice(0, 4).join(' | ')); process.on('uncaughtException', onErr); process.on('unhandledRejection', onErr);
 const secs = Number(process.argv[2]) || 40, only = process.argv[3], rnd = (n) => Math.floor(Math.random() * n), pick = (a) => a[rnd(a.length)];
 const ACTS = {
@@ -21,7 +21,7 @@ const ACTS = {
 const ITEMS = ['wool', 'stone_sword', 'iron_sword', 'diamond_sword', 'chain_armor', 'iron_armor', 'diamond_armor', 'apple', 'tnt', 'obsidian'];
 for (const name of Object.keys(defs).filter((n) => !only || n === only)) {
   const cl = []; for (let i = 0; i < 4; i++) { const r = await new Client('ws://localhost:2593').joinOrCreate(name, { name: 'B' + i }); r.onMessage('*', () => {}); cl.push(r); }
-  await new Promise((r) => setTimeout(r, 300)); const rm = rooms[name];
+  await new Promise((r) => { setTimeout(r, 300); }); const rm = rooms[name];
   if (name === 'bedwars' || name === 'skywars' || name === 'murder') { rm.startGame?.(); rm.startRound?.(); }
   const t0 = Date.now(); let n = 0, errsBefore = bad.length;
   const iv = setInterval(() => {
@@ -40,9 +40,9 @@ for (const name of Object.keys(defs).filter((n) => !only || n === only)) {
     if (name === 'bedwars' && Math.random() < 0.1) rm.state.players.forEach((p) => { p.iron += 20; p.gold += 10; p.diamond += 5; p.emerald += 5; });
   }, 80);
   const chk = setInterval(() => rm.state.players.forEach((p) => Object.entries(p.toJSON()).forEach(([k, v]) => { if (typeof v === 'number' && !Number.isFinite(v)) bad.push(`${name}: ${p.name}.${k}=${v}`); if (['iron', 'gold', 'diamond', 'emerald', 'wool', 'tnt', 'apples', 'obsidian', 'hp'].includes(k) && typeof v === 'number' && v < 0) bad.push(`${name}: ${p.name}.${k} negativo ${v}`); })), 500);
-  await new Promise((r) => setTimeout(r, secs * 1000)); clearInterval(iv); clearInterval(chk);
+  await new Promise((r) => { setTimeout(r, secs * 1000); }); clearInterval(iv); clearInterval(chk);
   console.log(`${name}: ${n} ações em ${((Date.now() - t0) / 1000).toFixed(0)}s, fase ${rm.state.phase}, jogadores ${rm.state.players.size}, problemas novos ${bad.length - errsBefore}`);
-  cl.forEach((c) => { try { c.leave(); } catch { /* ok */ } }); await new Promise((r) => setTimeout(r, 300));
+  cl.forEach((c) => { try { c.leave(); } catch { /* ok */ } }); await new Promise((r) => { setTimeout(r, 300); });
 }
 if (bad.length) { console.error('PROBLEMAS:\n' + [...new Set(bad)].slice(0, 12).join('\n')); process.exit(1); }
 console.log('soak2 ok'); process.exit(0);

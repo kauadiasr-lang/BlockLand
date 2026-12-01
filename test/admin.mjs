@@ -9,7 +9,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { Client } = require('colyseus.js');
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
 const until = async (fn, ms = 8000, what = '') => { const t = Date.now(); while (!(await fn())) { if (Date.now() - t > ms) throw new Error('timeout ' + what); await wait(50); } };
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bl-admin-'));

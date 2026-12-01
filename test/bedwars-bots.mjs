@@ -10,10 +10,10 @@ import { BedwarsRoom } from '../server/rooms.js';
 const { Server } = colyseus; const { Client: C } = createRequire(import.meta.url)('colyseus.js');
 class T extends BedwarsRoom { onCreate(o) { super.onCreate(o); globalThis.__bw = this; } }
 const http = createServer(); const gs = new Server({ transport: new transport.WebSocketTransport({ server: http }) }); gs.define('bedwars', T);
-await new Promise((r) => http.listen(2596, r));
+await new Promise((r) => { http.listen(2596, r); });
 const c = new C('ws://localhost:2596'); const me = await c.joinOrCreate('bedwars', { name: 'Parado' });
 ['chat', 'phase', 'b', 'blocks', 'reset', 'start', 'kb', 'hurt', 'coins', 'deny', 'bedBroken', 'results', 'kill', 'burn', 'emote', 'mapEdits', 'mb'].forEach((k) => me.onMessage(k, () => {}));
-await new Promise((r) => setTimeout(r, 300));
+await new Promise((r) => { setTimeout(r, 300); });
 const rb = globalThis.__bw; rb.startGame();
 const dt = 1 / 30; let simNow = Date.now(); Date.now = () => simNow;
 const step = (n) => { for (let i = 0; i < n * 30; i++) { simNow += dt * 1000; rb.tick(dt); } };

@@ -10,11 +10,11 @@ import { IT, toolId, SMELT_TIME } from '../shared/survival.js';
 const require = createRequire(import.meta.url);
 const { Client } = require('colyseus.js');
 const { Server } = colyseus;
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
 const until = async (fn, ms = 4000, what = '') => { const t = Date.now(); while (!(await fn())) { if (Date.now() - t > ms) throw new Error('timeout ' + what); await wait(30); } };
 const http = createServer(), gs = new Server({ transport: new transport.WebSocketTransport({ server: http }) });
 class Tracked extends OneBlockRoom { onCreate(o) { super.onCreate(o); globalThis.__ob = this; } } gs.define('oneblock', Tracked);
-await new Promise((r) => http.listen(2596, r));
+await new Promise((r) => { http.listen(2596, r); });
 try {
   const cl = await new Client('ws://localhost:2596').joinOrCreate('oneblock', { name: 'Artesão' }), ob = globalThis.__ob, sid = cl.sessionId, me = ob.state.players.get(sid);
   ob.mobs.autoSpawn = false;
