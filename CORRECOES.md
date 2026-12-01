@@ -45,4 +45,5 @@ Não entram na conta: a biblioteca minificada `public/vendor/colyseus.js`, falso
   - Teste `test/cmds.mjs`: o servidor chega exatamente onde a simulação local chega (diferença 0,0000, inclusive com `dt` variável de 16 a 40 ms).
   - Navegador real (Obby, toques aleatórios de tecla, mesmas sementes, 3 execuções de 20 s): a 0 ms de ida e volta, de 7,25 para 4,85 correções por segundo (-33%); a 100 ms, de 12,2 para 4,8 (-61%).
 - **Testado e NÃO aplicado:** simular o movimento a 60 Hz no servidor (menos ~40% de correções), pois mexeu no comportamento de modos e robôs (testes de robôs e de Steal a Pet passaram a falhar).
+- **Teste esporádico explicado:** o da caixa misteriosa do Steal a Pet falhava quando a caixa nascia perto da esteira central, que carregava o jogador para fora do alcance durante a espera do teste (comportamento legítimo do jogo; o teste agora teleporta e abre no mesmo instante, 4 rodadas seguidas sem falha).
 - **Ainda existem** correções (~5 por segundo no teste de toques aleatórios): o servidor segue o cliente com atraso e plataformas que só o servidor vê no caminho geram diferenças. Não pude validar numa conexão real.

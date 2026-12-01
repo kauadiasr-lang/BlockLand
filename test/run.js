@@ -679,9 +679,10 @@ try {
       rm.spawnCrate(); await until(() => P1.state.crateOn === 1, 3000, 'caixa apareceu');
       const sp1 = srv(P1); rm.teleport(P1.sessionId, { x: 20, y: 10, z: 20 }); await wait(300);
       P1.send('openCrate', {}); await wait(250); assert.equal(rm.state.crateOn, 1, 'longe não abre');
-      rm.teleport(P1.sessionId, { x: rm.state.crateX + 1, y: 10, z: rm.state.crateZ }); await wait(700);
+      await wait(600); // (limite de 1 abertura a cada 500 ms)
       const before = JSON.stringify([sp1.coins, rm.state.pets.size, sp1.boost, sp1.cloak]);
       let crateDeny = ''; P1.onMessage('deny', (m) => { crateDeny = m.text; });
+      rm.teleport(P1.sessionId, { x: rm.state.crateX + 1, y: 10, z: rm.state.crateZ }); // teleporta e abre no mesmo instante: a esteira central carrega quem fica parado perto dela
       P1.send('openCrate', {}); await until(() => P1.state.crateOn === 0, 3000, 'caixa aberta (recusa: ' + crateDeny + ', jogador ' + sp1.x.toFixed(1) + ',' + sp1.z.toFixed(1) + ' caixa ' + rm.state.crateX + ',' + rm.state.crateZ + ')');
       await wait(100); assert.notEqual(JSON.stringify([Math.floor(sp1.coins), rm.state.pets.size, sp1.boost > 0, sp1.cloak > 0]) , before + 'x');
       console.log('ok caixa misteriosa');
