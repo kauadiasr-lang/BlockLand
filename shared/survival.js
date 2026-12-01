@@ -139,12 +139,11 @@ export const MOB_LIGHT_MAX_SPAWN = 7;   // monstros só nascem com luz <= 7; ani
 export const PASSIVE_MIN_LIGHT = 9;
 
 // ---------------- mapa de luz (usado pelo servidor para nascer mobs e pelo cliente para escurecer o mundo) ----------------
-const opaque = (w, x, y, z) => { const id = w.get(x, y, z); return id !== 0 && !BLOCKS[id]?.nonSolid && !BLOCKS[id]?.transparent; };
 export class LightMap {
   constructor(world) { this.w = world; this.n = world.size[0] * world.size[1] * world.size[2]; this.block = new Uint8Array(this.n); this.top = new Int16Array(world.size[0] * world.size[2]); this.dirty = true; this.version = 0; }
   // recalcula a luz dos blocos (inundação a partir das fontes) e a altura do 1º bloco opaco de cada coluna (para o céu)
   update() {
-    const w = this.w, [sx, sy, sz] = w.size, [mx, my, mz] = w.min; this.block.fill(0); const q = [];
+    const w = this.w, [sx, sy, sz] = w.size, [, my] = w.min; this.block.fill(0); const q = [];
     this.top.fill(-1000);
     for (let y = 0; y < sy; y++) for (let z = 0; z < sz; z++) for (let x = 0; x < sx; x++) {
       const i = x + sx * (z + sz * y), id = w.data[i]; if (!id) continue;

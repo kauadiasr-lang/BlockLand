@@ -129,7 +129,7 @@ export class BaseRoom extends Room {
   onLeave(client) {
     const p = this.state.players.get(client.sessionId);
     if (p) this.broadcast('chat', { from: '*', text: `${p.name} saiu` });
-    this.beforeLeave(client, p); this.admins.delete(client.sessionId); this.flying.delete(client.sessionId);
+    this.beforeLeave(client, p); this.admins.delete(client.sessionId); this.flying.delete(client.sessionId); for (const k of [...this.cooldown.keys()]) if (k.startsWith(client.sessionId)) this.cooldown.delete(k); // sem isso o mapa de recarga crescia para sempre
     this.state.players.delete(client.sessionId);
     this.bodies.delete(client.sessionId);
     this.inputs.delete(client.sessionId);
@@ -187,10 +187,6 @@ export class BaseRoom extends Room {
     return true;
   }
 
-  onPlace() {}
-  onBreak() {}
-  onHit() {}
-  onBuy() {}
 
   teleport(id, pos) {
     const p = this.state.players.get(id), b = this.bodies.get(id);

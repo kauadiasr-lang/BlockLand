@@ -55,7 +55,7 @@ function iconFor(p) {
 }
 
 export function buildPortals(meta, group, shaders) {
-  const list = [], cleanup = [];
+  const list = [];
   meta.portals.forEach((p) => {
     const open = !!p.room, col = new THREE.Color(open ? p.color : '#7a8099'), cx = p.x + 0.5, mm = p.dir === 1 ? -1 : 1, cz = p.z - 2 * mm;
     // vórtice

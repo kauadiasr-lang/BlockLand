@@ -13,7 +13,7 @@ export class GrowthSystem {
   track(x, y, z, id) { const k = `${x},${y},${z}`; if (tickable(id)) this.set.set(k, [x, y, z]); else this.set.delete(k); }
   tallClear(x, y, z, h) { const w = this.room.world; for (let i = 1; i <= h; i++) if (w.solid(x, y + i, z)) return false; return true; }
   tree(x, y, z) { // y = muda; precisa de espaço livre em cima e em volta da copa
-    const R = this.room, w = R.world, h = this.rnd() < 0.5 ? 4 : 5, top = y + h;
+    const R = this.room, w = R.world, h = this.rnd() < 0.5 ? 4 : 5;
     for (let i = 0; i < h; i++) { const b = w.get(x, y + i, z); if (i > 0 && b !== B.AIR && b !== B.TALL_GRASS && b !== B.TUFT) return false; }
     for (let dy = h - 2; dy <= h + 1; dy++) { const r = dy >= h ? 1 : 2; for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) { if (dx === 0 && dz === 0 && dy < h) continue; if (Math.abs(dx) === r && Math.abs(dz) === r && (dy === h + 1 || this.rnd() < 0.4)) continue; if (w.get(x + dx, y + dy, z + dz) === B.AIR) R.setBlock(x + dx, y + dy, z + dz, B.LEAVES); } }
     for (let i = 0; i < h; i++) R.setBlock(x, y + i, z, B.LOG);

@@ -23,7 +23,6 @@ function blockIcon(id) {
 }
 
 // ---- pixel art dos itens (16x16) ----
-const HEX = (s) => s;
 const TIER_COL = [['#a8763a', '#7a5328'], ['#a2a4ac', '#6c6e78'], ['#eceef6', '#9aa0b4'], ['#6af0f0', '#22a8b8']];
 function pixels(draw) {
   const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d');

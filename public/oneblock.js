@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OB_PHASES } from '/shared/oneblock.js';
-import { RECIPES, SMELT, SMELT_TIME, ITEMS, IT, HOTBAR, HUNGER, DAY, skyFactor, isNight, LightMap, itemName, isBlockItem, PLANT } from '/shared/survival.js';
+import { RECIPES, SMELT, SMELT_TIME, IT, HOTBAR, HUNGER, skyFactor, isNight, itemName } from '/shared/survival.js';
 import { iconOf } from './icons.js';
 import { labelSprite } from './avatar.js';
 import { sfx } from './sfx.js';
@@ -17,11 +17,12 @@ const mixHex = (a, b, t) => { const A = new THREE.Color(a), Bc = new THREE.Color
 // Cliente do One Block (sobrevivência): hotbar e inventário, vida e fome, mineração (barra e rachaduras), itens recebidos, pilhas no chão,
 // dia e noite (céu, estrelas, escurecimento) e a luz por bloco (tochas). Os mobs, a bancada e a fornalha entram em módulos próprios.
 export function createOneBlock(ctx) {
-  const { G, $, toast, banner, burst, scene, camera, aim, raycast, rayBox, heartIcon } = ctx;
+  const { G, $, banner, burst, camera, aim, raycast, rayBox, heartIcon } = ctx;
   const S = { group: null, piles: new Map(), sky: null, skyOn: false, skyT: 0, stars: null, crack: null, crackTex: [], pending: [], lightT: 0, invOpen: false, lastSwing: 0, gotList: [], clock: 0, mobs: new Map(), dying: [] };
   G.obSel = 0; G.skyUniform = G.skyUniform || { value: 1 };
 
   function reset() {
+    S.piles.forEach((e) => disposeTree(e.obj)); S.mobs.forEach((e) => e.mm.dispose()); S.dying.forEach((d) => d.e.mm.dispose());
     S.group = null; S.piles.clear(); S.mobs.clear(); S.dying = []; S.crack = null; S.stars = null; S.pending = []; S.gotList = []; closeInv();
     $('obMine')?.classList.add('hidden'); $('obGot') && ($('obGot').innerHTML = '');
     if (S.skyOn) { S.skyOn = false; S.sky = null; G.skyUniform.value = 1; G.seaMat?.color.setScalar(1); if (G.lights) { G.lights.amb.intensity = G.lights.ambBase; G.lights.dl.intensity = G.lights.dlBase; } G.paintSky(G.skyDefault.top, G.skyDefault.horizon, G.skyDefault.fog); } // sai do modo: tudo volta ao normal
@@ -59,7 +60,7 @@ export function createOneBlock(ctx) {
     room.onMessage('obDay', (m) => { banner(m.night ? '🌙 Anoiteceu' : '☀ Amanheceu', 2400); (m.night ? sfx.alarm : sfx.win)?.(); });
     room.onMessage('ate', () => sfx.heal?.());
     room.onMessage('ui', (m) => { if (m.kind === 'furnace') { S.furn = null; S.mode = 'furnace'; } else S.mode = 'craft'; openInv(room); });
-    room.onMessage('furn', (m) => { const nOut = m.out ? Object.values(m.out).reduce((a, b) => a + b, 0) : 0; if (nOut > (S.furnOut || 0)) sfx.coin(); S.furnOut = nOut; if (m.closed) { if (S.mode === 'furnace') { S.mode = ''; if (S.invOpen) renderInv(room); } return; } S.furn = m; if (S.invOpen) renderInv(room); });
+    room.onMessage('furn', (m) => { const nOut = m.out ? Object.values(m.out).reduce((a, b) => a + b, 0) : 0; if (nOut > (S.furnOut || 0)) sfx.coin(); S.furnOut = nOut; const fsig = JSON.stringify(m); if (fsig === S.furnSig) return; S.furnSig = fsig; if (m.closed) { if (S.mode === 'furnace') { S.mode = ''; if (S.invOpen) renderInv(room); } return; } S.furn = m; if (S.invOpen) renderInv(room); });
     room.onMessage('crafted', () => { sfx.coin(); setTimeout(() => S.invOpen && renderInv(room), 120); });
     room.onMessage('died', () => { sfx.lose(); closeInv(); });
     room.onMessage('respawned', () => { G.obSel = 0; sfx.portal?.(); });
@@ -68,7 +69,7 @@ export function createOneBlock(ctx) {
     room.onMessage('mobHit', (m) => { const e = S.mobs.get(m.id); if (e) { burst(e.pos.x, e.pos.y + 0.9, e.pos.z, '#d83a3a', 8, 3.4, 3, 0.5); e.barT = 4; sfx.mob(e.mob.type, 'hit'); } sfx.hit(); });
     room.onMessage('mobDie', (m) => { burst(m.x, m.y + 0.6, m.z, '#dddddd', 16, 4.2, 3.5, 0.8); sfx.mob(m.type, 'die'); });
     room.onMessage('boom', (m) => { burst(m.x, m.y, m.z, '#ffb030', 40, 9, 7, 1.1); burst(m.x, m.y, m.z, '#4a4a4a', 30, 7, 6, 1.3); sfx.boom?.(); G.shakeT = 0.5; });
-    room.state.piles.onAdd((pile, id) => addPile(pile, id)); room.state.piles.onRemove((pile, id) => { const e = S.piles.get(id); if (e) { e.obj.parent?.remove(e.obj); S.piles.delete(id); } });
+    room.state.piles.onAdd((pile, id) => addPile(pile, id)); room.state.piles.onRemove((pile, id) => { const e = S.piles.get(id); if (e) { e.obj.parent?.remove(e.obj); disposeTree(e.obj); S.piles.delete(id); } });
   }
   function addPile(pile, id) {
     if (!S.group) return; const obj = new THREE.Group(), death = pile.kind === 'death';
@@ -76,6 +77,9 @@ export function createOneBlock(ctx) {
     if (death) { const l = labelSprite('Seus itens', { size: 0.34, color: '#ffd24a', depth: false }); l.position.y = 0.95; obj.add(l); const ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.04, 6, 24), new THREE.MeshBasicMaterial({ color: '#ffd24a', transparent: true, opacity: 0.7 })); ring.rotation.x = Math.PI / 2; ring.position.y = -0.1; obj.add(ring); }
     S.group.add(obj); S.piles.set(id, { obj, pile });
   }
+
+  // libera GPU de um objeto que sai da cena (geometria, material e a textura do rótulo, se houver)
+  function disposeTree(root) { root.traverse((o) => { if (!o.isSprite) o.geometry?.dispose(); (Array.isArray(o.material) ? o.material : o.material ? [o.material] : []).forEach((m) => { m.map?.dispose(); m.dispose(); }); }); }
 
   // ---- mobs ----
   const angDiff = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
@@ -85,7 +89,7 @@ export function createOneBlock(ctx) {
     back.scale.set(0.74, 0.1, 1); fill.center.set(0, 0.5); fill.scale.set(0.68, 0.06, 1); fill.position.x = -0.34; back.renderOrder = 30; fill.renderOrder = 31; const bar = new THREE.Group(); bar.add(back, fill); bar.position.y = mm.height + 0.3; bar.visible = false; mm.group.add(bar);
     S.mobs.set(id, { mob, mm, pos: new THREE.Vector3(mob.x, mob.y, mob.z), last: new THREE.Vector3(mob.x, mob.y, mob.z), ry: mob.ry, bar, fill, barT: 0, lastHp: mob.hp, max: mob.hp });
   }
-  function removeMob(id) { const e = S.mobs.get(id); if (!e) return; S.mobs.delete(id); if (e.mob.hp > 0 && e.mob.sw >= 0.99) { e.mm.group.parent?.remove(e.mm.group); return; } S.dying.push({ e, t: 0 }); }
+  function removeMob(id) { const e = S.mobs.get(id); if (!e) return; S.mobs.delete(id); if (e.mob.hp > 0 && e.mob.sw >= 0.99) { e.mm.group.parent?.remove(e.mm.group); e.mm.dispose(); return; } S.dying.push({ e, t: 0 }); }
   function updateMobs(dt, clock) {
     S.mobs.forEach((e) => {
       const m = e.mob, k = 1 - Math.exp(-dt * 14); e.pos.x += (m.x - e.pos.x) * k; e.pos.y += (m.y - e.pos.y) * k; e.pos.z += (m.z - e.pos.z) * k;
@@ -96,7 +100,7 @@ export function createOneBlock(ctx) {
       const fz = (m.st & ST.FUSE) !== 0; if (fz && !e.fuzed) sfx.fuse?.(); e.fuzed = fz;
       if (m.hp !== e.lastHp) { e.lastHp = m.hp; e.barT = 4; } e.barT = Math.max(0, e.barT - dt); e.bar.visible = e.barT > 0 && m.hp < e.max; if (e.bar.visible) e.fill.scale.x = 0.68 * Math.max(0, m.hp / e.max);
     });
-    S.dying = S.dying.filter((d) => { d.t += dt; const g = d.e.mm.group; g.rotation.z = Math.min(1.5, d.t * 4); g.position.y -= dt * 0.25; d.e.bar.visible = false; if (d.t > 0.55) { g.parent?.remove(g); return false; } return true; });
+    S.dying = S.dying.filter((d) => { d.t += dt; const g = d.e.mm.group; g.rotation.z = Math.min(1.5, d.t * 4); g.position.y -= dt * 0.25; d.e.bar.visible = false; if (d.t > 0.55) { g.parent?.remove(g); d.e.mm.dispose(); return false; } return true; });
   }
 
   // ---- mouse: esquerdo quebra (segurando), direito usa (coloca, planta, interage ou come) ----
@@ -124,7 +128,7 @@ export function createOneBlock(ctx) {
 
   // ---- inventário (E ou I): clicar num item o leva para o slot selecionado da hotbar ----
   function closeInv(room) { if (!S.invOpen) return; S.invOpen = false; G.shopOpen = false; if (S.mode === 'furnace') G.room?.send('uiClose'); S.mode = ''; S.furn = null; $('obInv')?.classList.add('hidden'); }
-  function openInv(room) { S.invOpen = true; G.shopOpen = true; G.keys = {}; document.exitPointerLock?.(); renderInv(room); $('obInv').classList.remove('hidden'); }
+  function openInv(room) { S.invSig = null; S.invOpen = true; G.shopOpen = true; G.keys = {}; document.exitPointerLock?.(); renderInv(room); $('obInv').classList.remove('hidden'); }
   function toggleInv(room) { if (S.invOpen) { closeInv(); return; } S.mode = ''; openInv(room); }
   const nearTable = (me) => { const w = G.world; if (!w || !me) return false; const cx = Math.floor(me.x), cy = Math.floor(me.y), cz = Math.floor(me.z); for (let x = cx - 5; x <= cx + 5; x++) for (let y = cy - 3; y <= cy + 3; y++) for (let z = cz - 5; z <= cz + 5; z++) if (w.get(x, y, z) === B.CRAFTING) return true; return false; };
   const cell = (id, n, extra = '') => `<div class="obitem ${extra}" title="${esc(itemName(id))}"><img src="${iconOf(id)}" alt=""><small>${n}</small></div>`;
@@ -137,7 +141,7 @@ export function createOneBlock(ctx) {
       const out = f ? Object.entries(f.out) : []; if (out.length) html += `<button class="obrec take" data-collect="1">Coletar: ${out.map(([id, n]) => `${esc(itemName(Number(id)))} ×${n}`).join(', ')}</button>`;
     }
     html += `<div class="obtitle sub">Criar <small>${table ? '🔨 bancada por perto' : 'receitas com 🔨 pedem uma bancada de trabalho a até 5 blocos'}</small></div><div class="obcraft">${RECIPES.map((r) => ({ r, ok: r.in.every(([it, k]) => have(it) >= k), locked: r.table && !table })).sort((a, b) => (b.ok && !b.locked) - (a.ok && !a.locked)).map(({ r, ok, locked }) => `<button class="obrec ${ok && !locked ? 'ok' : 'no'}" data-craft="${r.id}" title="${esc(itemName(r.out[0]))} ×${r.out[1]}: ${esc(r.in.map(([it, k]) => `${k} ${itemName(it)} (${have(it)})`).join(' + '))}${locked ? ' · precisa de bancada' : ''}">${r.in.map(([it, k]) => cell(it, k)).join('<span>+</span>')}<span>→</span>${cell(r.out[0], r.out[1], 'res')}${r.table ? '<b>🔨</b>' : ''}</button>`).join('')}</div>`;
-    el.innerHTML = html;
+    const keep = el.scrollTop; el.innerHTML = html; el.scrollTop = keep;
     el.querySelectorAll('.obgrid .obitem').forEach((d) => (d.onclick = () => { room.send('invMove', { id: Number(d.dataset.id), to: G.obSel }); setTimeout(() => renderInv(room), 140); sfx.click(); }));
     el.querySelectorAll('[data-craft]').forEach((d) => (d.onclick = (e) => { room.send('craft', { id: d.dataset.craft, n: e.shiftKey ? 8 : 1 }); sfx.click(); setTimeout(() => S.invOpen && renderInv(room), 180); }));
     el.querySelectorAll('[data-smelt]').forEach((d) => (d.onclick = (e) => { room.send('smelt', { id: Number(d.dataset.smelt), n: e.shiftKey ? 16 : 1 }); sfx.click(); }));
@@ -170,7 +174,7 @@ export function createOneBlock(ctx) {
     if (S.crack) { const { dir, eye } = aim(), b = raycast(G.world, eye, dir, 6); if (mining && b) { S.crack.visible = true; S.crack.position.set(b.x + 0.5, b.y + 0.5, b.z + 0.5); const t = crackTextures()[Math.min(9, Math.floor(me.mine * 10))]; if (S.crack.material.map !== t) { S.crack.material.map = t; S.crack.material.needsUpdate = true; } } else S.crack.visible = false; }
     updateMobs(dt, clock);
     S.piles.forEach((e) => { e.obj.position.set(e.pile.x, e.pile.y + 0.25 + Math.sin(clock * 3 + e.pile.x) * 0.06, e.pile.z); e.obj.rotation.y += dt * 1.2; });
-    if (S.invOpen && Math.floor(clock * 4) % 4 === 0 && !S.invDirty) { S.invDirty = true; setTimeout(() => { S.invDirty = false; if (S.invOpen) renderInv(room); }, 10); }
+    if (S.invOpen) { const sig = me.inv + '|' + me.sel + '|' + G.obSel; if (sig !== S.invSig) { S.invSig = sig; renderInv(room); } } // só redesenha quando o inventário muda (antes refazia várias vezes por segundo e engolia cliques)
   }
 
   // ---- interface ----

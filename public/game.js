@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { LEVELS, TEAMS, getBoxes } from '/shared/world.js';
 import { parseOrder } from '/shared/obby.js';
-import { B } from '/shared/blocks.js';
 import { advance, advanceFly, newBody, raycast, rayBox, MOVE, overlapsWorld } from '/shared/physics.js';
 import { makeHistory, clearHistory, record, decide, applyCorrection } from '/shared/reconcile.js';
 import { makeAtlas, animateWater } from './textures.js';
@@ -17,7 +16,7 @@ import { LightMap } from '/shared/survival.js';
 import { buildPortals } from './portals.js';
 import { sfx, setSound } from './sfx.js';
 import { initTouch } from './touch.js';
-import { B as BL, BLOCKS } from '/shared/blocks.js';
+import { B as BL } from '/shared/blocks.js';
 import { icon, ic, heartIcon, woolIcon, hydrateIcons, lighten } from './ui-icons.js';
 import { modeArt, avatarIcon } from './dioramas.js';
 
@@ -315,7 +314,7 @@ async function connect(roomName) {
     room.onMessage('emote', (m) => { const av = m.who === room.sessionId ? G.myAvatar : G.others.get(m.who); av?.userData.emote?.(m.id); });
     room.onMessage('phase', (m) => { if (m.phase === 'playing') banner(G.levelId === 'bedwars' ? 'Bedwars!' : G.levelId === 'skywars' ? 'Skywars!' : G.levelId === 'murder' ? 'Descubra o assassino!' : 'Valendo!'); if (m.phase !== 'ended') $('results').classList.add('hidden'); });
     room.onMessage('start', () => { toast('Destrua as camas inimigas e proteja a sua!', 4000); });
-    room.onMessage('results', (r) => { if (r.solo) { if (r.coop && G.obT0) { const sec = (performance.now() - G.obT0) / 1000; let best = Infinity; try { best = Number(localStorage.getItem('obBest')) || Infinity; if (sec < best) localStorage.setItem('obBest', String(sec)); } catch { /* sem armazenamento */ } toast(sec < best ? `Novo recorde do One Block: ${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}!` : `Tempo: ${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')} · recorde ${Math.floor(best / 60)}:${String(Math.floor(best % 60)).padStart(2, '0')}`, 6000); G.obT0 = 0; } const el = $('results'); el.innerHTML = `<h2 style="color:#ffe27a">${r.winnerName ? String(r.winnerName).replace(/</g, '&lt;') + ' venceu!' : 'Empate!'}</h2><div>Voltando ao lobby...</div>`; el.classList.remove('hidden'); const me = room.state.players.get(room.sessionId); (r.winner === room.sessionId ? sfx.win : sfx.lose)(); return; } if (r.murderer !== undefined) { const el = $('results'); el.innerHTML = `<h2 style="color:${r.winner === 'murderer' ? '#ff4d5e' : '#58d44b'}">${r.winner === 'murderer' ? 'O assassino venceu!' : 'Os inocentes venceram!'}</h2><div>Assassino: <b>${String(r.murderer).replace(/</g, '&lt;')}</b></div>${r.detective ? `<div>Detetive: <b>${String(r.detective).replace(/</g, '&lt;')}</b></div>` : ''}<div>Voltando ao lobby...</div>`; el.classList.remove('hidden'); const me = room.state.players.get(room.sessionId); ((r.winner === 'murderer') === (me?.role === 'murderer') ? sfx.win : sfx.lose)(); return; } showResults(r); const me = room.state.players.get(room.sessionId); if (r.winner !== undefined && r.results === undefined) (r.winner && me?.team === r.winner ? sfx.win() : sfx.lose()); });
+    room.onMessage('results', (r) => { if (r.solo) { if (r.coop && G.obT0) { const sec = (performance.now() - G.obT0) / 1000; let best = Infinity; try { best = Number(localStorage.getItem('obBest')) || Infinity; if (sec < best) localStorage.setItem('obBest', String(sec)); } catch { /* sem armazenamento */ } toast(sec < best ? `Novo recorde do One Block: ${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}!` : `Tempo: ${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')} · recorde ${Math.floor(best / 60)}:${String(Math.floor(best % 60)).padStart(2, '0')}`, 6000); G.obT0 = 0; } const el = $('results'); el.innerHTML = `<h2 style="color:#ffe27a">${r.winnerName ? String(r.winnerName).replace(/</g, '&lt;') + ' venceu!' : 'Empate!'}</h2><div>Voltando ao lobby...</div>`; el.classList.remove('hidden'); (r.winner === room.sessionId ? sfx.win : sfx.lose)(); return; } if (r.murderer !== undefined) { const el = $('results'); el.innerHTML = `<h2 style="color:${r.winner === 'murderer' ? '#ff4d5e' : '#58d44b'}">${r.winner === 'murderer' ? 'O assassino venceu!' : 'Os inocentes venceram!'}</h2><div>Assassino: <b>${String(r.murderer).replace(/</g, '&lt;')}</b></div>${r.detective ? `<div>Detetive: <b>${String(r.detective).replace(/</g, '&lt;')}</b></div>` : ''}<div>Voltando ao lobby...</div>`; el.classList.remove('hidden'); const me = room.state.players.get(room.sessionId); ((r.winner === 'murderer') === (me?.role === 'murderer') ? sfx.win : sfx.lose)(); return; } showResults(r); const me = room.state.players.get(room.sessionId); if (r.winner !== undefined && r.results === undefined) (r.winner && me?.team === r.winner ? sfx.win() : sfx.lose()); });
     room.onMessage('goto', (m) => { if (m.room) { toast('Entrando em ' + LEVELS[m.room].name + '...'); connect(m.room); } });
     room.onMessage('b', (m) => { const old = G.world.get(m.x, m.y, m.z); G.world.set(m.x, m.y, m.z, m.id); if (m.id === 0 && old) { burst(m.x + 0.5, m.y + 0.5, m.z + 0.5, blockColor(old), 10); if (old !== BL.TNT) sfx.breakBlock(); } else if (m.id) { burst(m.x + 0.5, m.y + 0.5, m.z + 0.5, blockColor(m.id), 4, 1.5, 1.2, 0.35); sfx.place(); } });
     room.onMessage('blocks', (m) => { for (let i = 0; i < m.list.length; i += 4) G.world.set(m.list[i], m.list[i + 1], m.list[i + 2], m.list[i + 3]); });
@@ -545,7 +544,6 @@ function renderPreview() {
   $('whoName').textContent = ($('nameIn').value.trim() || store.get('name', '') || 'Jogador').slice(0, 16);
 }
 const customizer = createCustomizer({ $, toast: (t, ms) => toast(t, ms), getLook: () => look, setLook: (l) => { look = l; saveProfile(); renderPreview(); }, getOwned: () => owned, getCoins: () => coins, setCoins: (v) => { coins = v; renderCoins(); }, saveProfile });
-function toastMenu(t) { $('menuSub').textContent = t; }
 const HOWTO = {
   hub: { name: 'Hub', goal: 'Lobby social: ande até um portal para escolher o jogo.', tips: ['Colete as moedas douradas para comprar visuais na aba Visual', 'Teclas 1–4 fazem emotes (acenar, dançar, comemorar, coração)', 'Enter abre o chat; o que você escreve aparece sobre o seu personagem'] },
   obby: { name: 'Corrida Obby', goal: 'Suba os 8 andares até a chegada antes dos outros. Os andares (menos o 1º) são embaralhados a cada rodada.', tips: ['Cair no vazio volta ao último checkpoint (R volta manualmente)', 'Cada andar tem um tema: plataformas que piscam (Neon), que deslizam (Engrenagens) e mais', 'Quando o tempo acaba, os andares (menos o 1º) trocam de lugar para a próxima rodada'] },

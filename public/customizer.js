@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { makeAvatar } from './avatar.js';
 import { avatarIcon } from './dioramas.js';
-import { icon, ic } from './ui-icons.js';
+import { ic } from './ui-icons.js';
 import { HAIR, FACES, TOPS, BOTTOMS, HEAD_ITEMS, FACE_ITEMS, BACK_ITEMS, SKIN_TONES, HAIR_COLORS, CLOTH_COLORS, EYE_COLORS, PRESETS, sanitizeLook, DEFAULT_LOOK, itemPrice } from '/shared/looks.js';
 
 // Editor de personagem: prévia 3D ao vivo + abas com miniaturas 3D, paletas e seletor de cor livre.

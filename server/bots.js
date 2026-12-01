@@ -101,7 +101,7 @@ export class Brain {
     if (dc > 11.8 || Math.abs(p.y - et.gen.y) > 4) { const ux = (p.x - et.cx) / (dc || 1), uz = (p.z - et.cz) / (dc || 1); this.go(p, b, inp, et.cx + ux * 10.6, et.cz + uz * 10.6, true); this.digT = 0; return; }
     // 2) na ilha: escolhe o lado mais curto até a cama e dá a volta pela borda
     if (!this.side) { const lat = g.oz !== 0 ? p.x - et.cx : p.z - et.cz; this.side = lat === 0 ? (this.rnd() < 0.5 ? -1 : 1) : Math.sign(lat); }
-    const S = g.stand(this.side), dS = Math.hypot(S[0] - p.x, S[1] - p.z);
+    const S = g.stand(this.side);
     // alvo da quebra: o pedaço de cama mais fácil de enxergar
     const tgt = [[fx, fy, fz], [hx, hy, hz]].map(([x, y, z]) => ({ x, y, z, ...this.firstHit(p, x + 0.5, y + 0.3, z + 0.5) })).sort((a, c) => a.d - c.d);
     const cleared = tgt.find((q) => q.hit && q.hit.x === q.x && q.hit.y === q.y && q.hit.z === q.z && q.d <= 5);

@@ -33,7 +33,6 @@ export class World {
 }
 
 // ---------- utilidades de construção ----------
-function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 
 function tree(w, x, y, z) {
   const h = 4;

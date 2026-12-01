@@ -14,6 +14,8 @@ const grad = (g, w, h, top, bot) => { const gr = g.createLinearGradient(0, 0, 0,
 const rim = (g, w, h, light = 'rgba(255,255,255,0.14)', dark = 'rgba(0,0,0,0.28)') => { g.fillStyle = light; g.fillRect(0, 0, w, 1); g.fillRect(0, 0, 1, h); g.fillStyle = dark; g.fillRect(0, h - 1, w, 1); g.fillRect(w - 1, 0, 1, h); }; // luz em cima/esquerda, sombra embaixo/direita
 const blotch = (g, seed, n, cols, w, h, size = 2) => { const r = rnd(seed); for (let k = 0; k < n; k++) { const x = Math.floor(r() * (w - size)), y = Math.floor(r() * (h - size)); R(g, x, y, size, size - (r() < 0.5 ? 1 : 0), cols[k % cols.length]); } }; // manchas agrupadas (não pixel solto)
 const ZP = { S: '#8fa070', L: '#a6b886', D: '#6f8058', K: '#46553a', B: '#17140f', W: '#ece5c8', w: '#c9c19f', R: '#8a3434', H: '#4d382a', h: '#33241a', E: '#ff5030', Y: '#ffd46a' };
+const texCache = new Map(); // texturas pintadas uma vez só e compartilhadas por todos os mobs (evita criar canvas a cada nascimento)
+const solid = (color) => { const k = 'solid' + color; if (!texCache.has(k)) texCache.set(k, tex(4, 4, (g) => R(g, 0, 0, 4, 4, color))); return texCache.get(k); };
 const mats = []; // materiais do mob atual (para piscar de vermelho, branco ou laranja)
 const mat = (t) => { const m = new THREE.MeshLambertMaterial({ map: t }); mats.push(m); return m; };
 // caixa com 6 faces (ordem do Three: +x, -x, +y, -y, +z, -z). `f` = textura única ou lista de 6.
@@ -86,10 +88,10 @@ function cow() {
   const legs = [[-0.26, -0.42], [0.26, -0.42], [-0.26, 0.5], [0.26, 0.5]].map(([x, z]) => { const l = limb(0.24, 0.64, 0.24, skin.cowLeg(), x, 0.64, z); g.add(l); return l; });
   const headG = new THREE.Group(); headG.position.set(0, 1.2, -0.7);
   const head = box(0.5, 0.46, 0.46, [skin.cowSide(), skin.cowSide(), skin.cowSide(), skin.cowSide(), skin.cowSide(), skin.cowFace()]); head.position.z = -0.1; headG.add(head);
-  for (const s of [-1, 1]) { const horn = box(0.07, 0.2, 0.07, tex(4, 4, (gg) => R(gg, 0, 0, 4, 4, '#e8e2cc'))); horn.position.set(s * 0.22, 0.3, -0.1); horn.rotation.z = -s * 0.45; headG.add(horn); const ear = box(0.18, 0.08, 0.13, tex(4, 4, (gg) => R(gg, 0, 0, 4, 4, '#1d1d22'))); ear.position.set(s * 0.33, 0.14, -0.04); headG.add(ear); }
+  for (const s of [-1, 1]) { const horn = box(0.07, 0.2, 0.07, solid('#e8e2cc')); horn.position.set(s * 0.22, 0.3, -0.1); horn.rotation.z = -s * 0.45; headG.add(horn); const ear = box(0.18, 0.08, 0.13, solid('#1d1d22')); ear.position.set(s * 0.33, 0.14, -0.04); headG.add(ear); }
   g.add(headG);
-  const udder = box(0.26, 0.12, 0.3, tex(4, 4, (gg) => R(gg, 0, 0, 4, 4, '#e8a8a0'))); udder.position.set(0, 0.6, 0.52); g.add(udder);
-  const tail = box(0.06, 0.4, 0.06, tex(4, 4, (gg) => R(gg, 0, 0, 4, 4, '#1d1d22'))); tail.position.set(0, 1.0, 0.72); tail.rotation.x = 0.35; g.add(tail);
+  const udder = box(0.26, 0.12, 0.3, solid('#e8a8a0')); udder.position.set(0, 0.6, 0.52); g.add(udder);
+  const tail = box(0.06, 0.4, 0.06, solid('#1d1d22')); tail.position.set(0, 1.0, 0.72); tail.rotation.x = 0.35; g.add(tail);
   return { group: g, height: 1.45, legs, head: headG, gait: 8 };
 }
 function sheep() {
@@ -108,13 +110,14 @@ function chicken() {
   const wings = [-1, 1].map((s) => { const w = limb(0.06, 0.3, 0.4, skin.chickenWing(), s * 0.26, 0.74, 0.02); w.userData.s = s; g.add(w); return w; });
   const headG = new THREE.Group(); headG.position.set(0, 0.82, -0.28);
   const head = box(0.26, 0.3, 0.26, [skin.chickenBody(3), skin.chickenBody(3), skin.chickenBody(4), skin.chickenBody(4), skin.chickenBody(3), skin.chickenFace()]); head.position.set(0, 0.1, -0.05); headG.add(head);
-  const beak = box(0.14, 0.07, 0.14, tex(4, 4, (gg) => R(gg, 0, 0, 4, 4, '#ff9c1c'))); beak.position.set(0, 0.07, -0.2); headG.add(beak);
-  const wattle = box(0.06, 0.1, 0.05, tex(4, 4, (gg) => R(gg, 0, 0, 4, 4, '#d8281c'))); wattle.position.set(0, -0.02, -0.17); headG.add(wattle);
-  const comb = box(0.06, 0.1, 0.15, tex(4, 4, (gg) => R(gg, 0, 0, 4, 4, '#d8281c'))); comb.position.set(0, 0.29, -0.05); headG.add(comb);
+  const beak = box(0.14, 0.07, 0.14, solid('#ff9c1c')); beak.position.set(0, 0.07, -0.2); headG.add(beak);
+  const wattle = box(0.06, 0.1, 0.05, solid('#d8281c')); wattle.position.set(0, -0.02, -0.17); headG.add(wattle);
+  const comb = box(0.06, 0.1, 0.15, solid('#d8281c')); comb.position.set(0, 0.29, -0.05); headG.add(comb);
   g.add(headG); const tailF = box(0.22, 0.28, 0.08, skin.chickenWing()); tailF.position.set(0, 0.7, 0.36); tailF.rotation.x = 0.5; g.add(tailF);
-  const legs = [-1, 1].map((s) => { const l = limb(0.05, 0.34, 0.05, tex(4, 4, (gg) => R(gg, 0, 0, 4, 4, '#f0b020')), s * 0.1, 0.36, 0.04); const foot = box(0.14, 0.03, 0.16, tex(4, 4, (gg) => R(gg, 0, 0, 4, 4, '#f0b020'))); foot.position.set(0, -0.34, -0.04); l.add(foot); g.add(l); return l; });
+  const legs = [-1, 1].map((s) => { const l = limb(0.05, 0.34, 0.05, solid('#f0b020'), s * 0.1, 0.36, 0.04); const foot = box(0.14, 0.03, 0.16, solid('#f0b020')); foot.position.set(0, -0.34, -0.04); l.add(foot); g.add(l); return l; });
   return { group: g, height: 0.95, legs, wings, head: headG, gait: 14 };
 }
+for (const name of Object.keys(skin)) { const fn = skin[name]; skin[name] = (...a) => { const k = name + JSON.stringify(a); if (!texCache.has(k)) texCache.set(k, fn(...a)); return texCache.get(k); }; }
 const glow = (w, h, d, col, op = 1) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: col, transparent: op < 1, opacity: op })); // brilha, não pisca com o dano
 // Zumbi: morto-vivo encurvado de pele cinza-esverdeada, roupa marrom em trapos, costelas à mostra, ataduras e cabelo desgrenhado,
 // olhos fundos de brilho vermelho/âmbar, boca aberta de dentes tortos e braços estendidos para frente
@@ -145,7 +148,7 @@ function zumbi() {
 function estourao() {
   const g = new THREE.Group(), pod = skin.pod(21), dk = skin.podDark();
   const body = box(0.84, 0.74, 0.74, [pod, pod, skin.pod(22), dk, skin.pod(23), skin.podFace()]); body.position.y = 0.8; g.add(body);
-  for (const [x, y, z, w, h, d] of [[0.43, 0.9, 0.1, 0.06, 0.2, 0.2], [-0.43, 0.7, -0.12, 0.06, 0.18, 0.18], [0.43, 0.62, -0.18, 0.06, 0.14, 0.14], [-0.43, 0.96, 0.16, 0.06, 0.14, 0.14]]) { const sp = box(w, h, d, tex(4, 4, (gg) => { R(gg, 0, 0, 4, 4, '#ffd36a'); R(gg, 0, 0, 2, 2, '#fff0b0'); })); sp.position.set(x, y, z); g.add(sp); }
+  for (const [x, y, z, w, h, d] of [[0.43, 0.9, 0.1, 0.06, 0.2, 0.2], [-0.43, 0.7, -0.12, 0.06, 0.18, 0.18], [0.43, 0.62, -0.18, 0.06, 0.14, 0.14], [-0.43, 0.96, 0.16, 0.06, 0.14, 0.14]]) { const sp = box(w, h, d, (texCache.get('podspot') || (texCache.set('podspot', tex(4, 4, (gg) => { R(gg, 0, 0, 4, 4, '#ffd36a'); R(gg, 0, 0, 2, 2, '#fff0b0'); })), texCache.get('podspot')))); sp.position.set(x, y, z); g.add(sp); }
   [[-0.24, -0.18, 0.2], [0, 0.1, 0.28], [0.24, -0.1, 0.18], [-0.12, 0.2, 0.16], [0.2, 0.22, 0.2]].forEach(([x, z, h], k) => { const sp = box(0.12, h, 0.12, dk); sp.position.set(x, 1.17 + h / 2, z); sp.rotation.set(Math.sin(k) * 0.25, k, Math.cos(k * 2) * 0.25); g.add(sp); });
   const fuse = box(0.09, 0.2, 0.09, dk); fuse.position.set(0, 1.45, 0.02); g.add(fuse); const tip = glow(0.13, 0.13, 0.13, '#ffd24a'); tip.position.set(0, 1.6, 0.02); g.add(tip);
   const legs = [[-0.26, -0.22], [0.26, -0.22], [-0.26, 0.22], [0.26, 0.22]].map(([x, z]) => { const l = limb(0.24, 0.4, 0.24, dk, x, 0.4, z); g.add(l); return l; });
@@ -174,7 +177,9 @@ export function makeMob(type) {
     mine.forEach((m) => m.emissive.setRGB(base + r, base + gg, base + b));
     root.scale.set(1 + (f.sw || 0) * 0.32, 1 + (f.sw || 0) * 0.12, 1 + (f.sw || 0) * 0.32);
   }
-  return { group: root, height: made.height, tick };
+  // libera geometrias e materiais deste mob (as texturas são compartilhadas e ficam no cache)
+  function dispose() { root.traverse((o) => { if (!o.isSprite) o.geometry?.dispose(); (Array.isArray(o.material) ? o.material : o.material ? [o.material] : []).forEach((m) => m.dispose()); }); }
+  return { group: root, height: made.height, tick, dispose };
 }
 export const MOB_BOX = [[0.45, 1.4], [0.45, 1.3], [0.28, 0.85], [0.4, 1.9], [0.45, 1.65]]; // meia largura e altura da caixa de acerto de cada tipo
 export { MOB };

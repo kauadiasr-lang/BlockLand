@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { BELT, beltPos, FACTORY, factoryCost, REBIRTH, rebirthCost, PETS, BIOMES, RARITIES, SIZES, MUTATIONS, EVENTS, petIncome, petValue, stealTime } from '/shared/pets.js';
 import { makePet, makeEgg, petIcon } from './petmodels.js';
 import { labelSprite, blobShadow } from './avatar.js';
-import { ic, icon } from './ui-icons.js';
+import { ic } from './ui-icons.js';
 import { sfx } from './sfx.js';
 
 const fmt = (n) => (n >= 1e12 ? (n / 1e12).toFixed(1) + 'T' : n >= 1e9 ? (n / 1e9).toFixed(1) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'K' : String(Math.floor(n)));

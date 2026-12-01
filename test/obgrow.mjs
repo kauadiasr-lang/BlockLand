@@ -10,7 +10,6 @@ import { DAY } from '../shared/survival.js';
 const require = createRequire(import.meta.url);
 const { Client } = require('colyseus.js');
 const { Server } = colyseus;
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const http = createServer(), gs = new Server({ transport: new transport.WebSocketTransport({ server: http }) });
 class Tracked extends OneBlockRoom { onCreate(o) { super.onCreate(o); globalThis.__ob = this; } } gs.define('oneblock', Tracked);
 await new Promise((r) => http.listen(2597, r));

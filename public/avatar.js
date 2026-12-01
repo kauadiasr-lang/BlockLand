@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { PRESETS, parseLook, sanitizeLook, DEFAULT_LOOK } from '/shared/looks.js';
+import { PRESETS, sanitizeLook, DEFAULT_LOOK } from '/shared/looks.js';
 export const SKINS = PRESETS; // compatibilidade: lista de estilos prontos
 
 const mat = (c) => new THREE.MeshLambertMaterial({ color: c });
@@ -63,7 +63,7 @@ export function torsoTexture(L, face = 'front') {
   const DIG = { 0: ['111', '101', '101', '101', '111'], 1: ['010', '110', '010', '010', '111'], 2: ['111', '001', '111', '100', '111'], 3: ['111', '001', '111', '001', '111'], 4: ['101', '101', '111', '001', '001'], 5: ['111', '100', '111', '001', '111'], 6: ['111', '100', '111', '101', '111'], 7: ['111', '001', '010', '010', '010'], 8: ['111', '101', '111', '101', '111'], 9: ['111', '101', '111', '001', '111'] };
   return canvasTex(32, 32, (g) => {
     g.fillStyle = L.tc; g.fillRect(0, 0, 32, 32);
-    const front = face === 'front', back = face === 'back', side = face === 'side';
+    const front = face === 'front', back = face === 'back';
     if (L.tp === 1) { g.fillStyle = L.t2; for (let y = 2; y < 32; y += 8) g.fillRect(0, y, 32, 4); } // listrada: simétrica, igual em volta
     else if (L.tp === 2) { // moletom
       if (front) { g.fillStyle = sh(L.tc, 0.78); g.fillRect(6, 20, 20, 9); g.fillStyle = L.t2; g.fillRect(12, 2, 1, 9); g.fillRect(19, 2, 1, 9); } // bolso canguru e cordões

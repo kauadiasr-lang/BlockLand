@@ -1,4 +1,4 @@
-import { BIOMES, PETS, rollEgg, petIncome, petValue } from '../shared/pets.js';
+import { BIOMES, rollEgg, petIncome, petValue } from '../shared/pets.js';
 function sim(minutes, seed) {
   let coins = 2000, rb = 0, up = 0, pets = [], t = 0, log = [], bestBiome = -1; const mul = () => 1 + rb * 0.5 + up * 0.15;
   const cap = () => 10 + (rb >= 1 ? 5 : 0);

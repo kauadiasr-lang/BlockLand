@@ -9,17 +9,17 @@ import { MurderRoom } from '../server/murder.js';
 import { SkywarsRoom } from '../server/skywars.js';
 import { OneBlockRoom } from '../server/oneblock.js';
 import { buildPetWorld } from '../shared/world.js';
-import { sanitizeLook, DEFAULT_LOOK, HAIR, HEAD_ITEMS } from '../shared/looks.js';
+import { sanitizeLook, DEFAULT_LOOK, HAIR } from '../shared/looks.js';
 import { BIOMES, PETS, MUTATIONS, EVENTS, rollEgg, petIncome, stealTime, BELT } from '../shared/pets.js';
 import { obbyLayout, DEFAULT_ORDER } from '../shared/obby.js';
-import { buildObby, buildHub, buildBedwars, getBoxes, TEAMS } from '../shared/world.js';
+import { buildObby, buildBedwars, getBoxes, TEAMS } from '../shared/world.js';
 import { B, isBed } from '../shared/blocks.js';
 import { stepPlayer, advance, newBody, raycast, MOVE, STATE, FLY, advanceFly, overlapsWorld } from '../shared/physics.js';
-import { makeHistory, record, decide, clearHistory, applyCorrection } from '../shared/reconcile.js';
+import { makeHistory, record, decide, applyCorrection } from '../shared/reconcile.js';
 
 const require = createRequire(import.meta.url);
 const { Client } = require('colyseus.js');
-const { Server, matchMaker } = colyseus;
+const { Server } = colyseus;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const until = async (fn, ms = 20000, what = '') => { const t = Date.now(); while (!fn()) { if (Date.now() - t > ms) throw new Error('timeout ' + what); await wait(40); } };
 

@@ -8,7 +8,7 @@ import { OB_TOP, OB_PHASES, phaseIndexOf, LOOT } from '../shared/oneblock.js';
 import { MobManager } from './obmobs.js';
 import { CraftSystem } from './obcraft.js';
 import { GrowthSystem } from './obgrow.js';
-import { IT, ITEMS, MAX_STACK, MAX_TYPES, HOTBAR, PLANT, INTERACTIVE, mineInfo, dropsOf, toolOf, itemName, isBlockItem, LightMap, DAY, isNight, skyLevel, HUNGER, DEATH_PILE_SECS } from '../shared/survival.js';
+import { IT, ITEMS, MAX_STACK, MAX_TYPES, HOTBAR, PLANT, INTERACTIVE, mineInfo, dropsOf, itemName, isBlockItem, LightMap, DAY, isNight, skyLevel, HUNGER, DEATH_PILE_SECS } from '../shared/survival.js';
 
 export const OB = { reach: 5.6, respawn: 3, goal: OB_PHASES.at(-1).until };
 export const PHASES = OB_PHASES;

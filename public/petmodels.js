@@ -194,7 +194,6 @@ function haloMesh(parent, pos, s = 1) {
   const m = new THREE.Mesh(new THREE.TorusGeometry(0.17 * s, 0.022 * s, 8, 32), new THREE.MeshBasicMaterial({ color: 0xfff1a0 })); m.rotation.x = Math.PI / 2; m.position.set(...pos); parent.add(m); return m;
 }
 function hatMesh(rig, parent, pos, o, hr) {
-  const kind = o.hat;
   if (o.hat && (rig.def.name === 'Bruxo' || rig.def.name === 'Gato Coringa')) {
     // chapéu de bruxo/palhaço: cone com aba
     const g = new THREE.Group(); g.position.set(...pos);
@@ -228,7 +227,7 @@ function buildQuad(rig, A) {
   const small = o.small ? 0.78 : 1, big = o.big ? 1.2 : 1, long = o.long ? 1.15 : 1;
   const bd = a.body.map((v) => v * small * big), bodyY = a.legH + bd[1] * 0.8;
   const body = new THREE.Group(); body.position.y = 0; rig.root.add(body);
-  const torso = rig.add(body, ell(bd[0], bd[1], bd[2] * long, 32), rig.mBody, [0, bodyY, 0]);
+  rig.add(body, ell(bd[0], bd[1], bd[2] * long, 32), rig.mBody, [0, bodyY, 0]);
   // pernas e patas
   const legs = [];
   [[-1, 1], [1, 1], [-1, -1], [1, -1]].forEach(([sx, sz]) => {
@@ -305,7 +304,7 @@ function buildQuad(rig, A) {
 function buildUpright(rig) {
   const { def } = rig, o = rig.o, owl = def.arch === 'owl', body = new THREE.Group(); rig.root.add(body);
   const profile = [[0, 0], [0.26, 0.02], [0.42, 0.18], [0.46, 0.42], [0.38, 0.7], [0.22, 0.92], [0.0, 1.0]];
-  const egg = rig.add(body, lathe(profile, 36), rig.mBody, [0, 0.04, 0]);
+  rig.add(body, lathe(profile, 36), rig.mBody, [0, 0.04, 0]);
   rig.add(body, ell(0.29, 0.38, 0.14), rig.mC2, [0, 0.45, 0.34], [0.08, 0, 0], { outline: false });
   const head = new THREE.Group(); head.position.set(0, owl ? 0.82 : 0.98, owl ? 0.1 : 0.04); body.add(head);
   if (!owl) rig.add(head, ell(0.32, 0.29, 0.3, 32), rig.mBody, [0, 0.06, 0]);
@@ -339,7 +338,7 @@ function buildUpright(rig) {
 }
 
 function buildBlob(rig) {
-  const { def } = rig, o = rig.o, body = new THREE.Group(); rig.root.add(body);
+  const o = rig.o, body = new THREE.Group(); rig.root.add(body);
   const g = ell(0.5, 0.46, 0.5, 36); // gota achatada embaixo
   const pos = g.attributes.position; for (let i = 0; i < pos.count; i++) { if (pos.getY(i) < 0) pos.setY(i, pos.getY(i) * 0.55); } g.computeVertexNormals();
   const b = rig.add(body, g, o.galaxy || o.stars ? rig.mBody : rig.mBody, [0, 0.3, 0]);
@@ -356,7 +355,7 @@ function buildBlob(rig) {
 }
 
 function buildFish(rig) {
-  const { def } = rig, o = rig.o, body = new THREE.Group(); body.position.y = 0.45; rig.root.add(body);
+  const o = rig.o, body = new THREE.Group(); body.position.y = 0.45; rig.root.add(body);
   rig.add(body, ell(0.3, 0.34, 0.5, 36), rig.mBody, [0, 0, 0]);
   rig.eyes(body, [0, 0.1, 0.34], 0.17, 0.08);
   rig.add(body, ell(0.16, 0.06, 0.1), toon('#ff8fa8'), [0, -0.1, 0.46], [0, 0, 0], { outline: false });
@@ -426,7 +425,7 @@ function buildSpider(rig) {
   [-1, 1].forEach((s) => rig.add(head, cone(0.03, 0.1, 8), toon('#ffffff'), [s * 0.06, -0.1, 0.2], [Math.PI, 0, 0], { outline: false }));
   const legs = [];
   [-1, 1].forEach((s) => [0, 1, 2, 3].forEach((i) => {
-    const z = 0.14 - i * 0.12, sp = 0.5 + i * 0.05;
+    const z = 0.14 - i * 0.12;
     const pv = new THREE.Group(); pv.position.set(s * 0.2, 0.0, z); body.add(pv); legs.push({ pv, i, s });
     rig.add(pv, tube([[0, 0, 0], [s * 0.2, 0.18, (i - 1.5) * 0.06], [s * 0.4, 0.04, (i - 1.5) * 0.12], [s * 0.46, -0.3, (i - 1.5) * 0.14]], 0.022, 14, 6, 0.6), rig.mC1, [0, 0, 0]);
   }));
