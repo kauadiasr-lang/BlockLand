@@ -129,7 +129,7 @@ export class BaseRoom extends Room {
   onLeave(client) {
     const p = this.state.players.get(client.sessionId);
     if (p) this.broadcast('chat', { from: '*', text: `${p.name} saiu` });
-    this.beforeLeave(client, p); this.admins.delete(client.sessionId); this.flying.delete(client.sessionId); for (const k of [...this.cooldown.keys()]) if (k.startsWith(client.sessionId)) this.cooldown.delete(k); // sem isso o mapa de recarga crescia para sempre
+    this.beforeLeave(client, p); this.authFails.delete(client.sessionId); this.admins.delete(client.sessionId); this.flying.delete(client.sessionId); for (const k of [...this.cooldown.keys()]) if (k.startsWith(client.sessionId)) this.cooldown.delete(k); // sem isso o mapa de recarga crescia para sempre
     this.state.players.delete(client.sessionId);
     this.bodies.delete(client.sessionId);
     this.inputs.delete(client.sessionId);
@@ -862,7 +862,7 @@ export class StealPetRoom extends BaseRoom {
     loadSaves()[token] = { name: p.name, coins: Math.floor(p.coins), rebirths: p.rebirths, upg: p.upg, pity: this.pity?.get(sid) || 0, dex: this.dexOf(p), day: this.tokenDay.get(sid)?.day, streak: this.tokenDay.get(sid)?.streak || 1, pets, quests: this.questMap.get(sid) || [], at: Date.now() }; writeSaves();
     const c = this.clients.find((q) => q.sessionId === sid), json = JSON.stringify(loadSaves()[token]), sig = signBackup(token, json); if (c && sig) c.send('backup', { json, sig }); // cópia assinada para o navegador guardar
   }
-  beforeLeave(client) { this.cancelTrade(client.sessionId, 'o outro jogador saiu'); this.snapshot(client.sessionId); this.tokens.delete(client.sessionId); this.tokenDay.delete(client.sessionId); this.questMap.delete(client.sessionId); }
+  beforeLeave(client) { this.cancelTrade(client.sessionId, 'o outro jogador saiu'); this.snapshot(client.sessionId); this.lastQ?.delete(client.sessionId); this.lockCd.delete(client.sessionId); this.pity?.delete(client.sessionId); this.onLockBtn?.delete(client.sessionId); this.tokens.delete(client.sessionId); this.tokenDay.delete(client.sessionId); this.questMap.delete(client.sessionId); }
   afterLeave() {
     const present = new Set(this.state.players.keys());
     for (const [id, pet] of [...this.state.pets]) {

@@ -44,7 +44,7 @@ export class OneBlockRoom extends BaseRoom {
     this.teleport(sid, spawnAt(this.world.meta.top));
   }
   afterLeave() {}
-  beforeLeave(client) { const sid = client.sessionId; this.invs.delete(sid); this.mining.delete(sid); this.stat.delete(sid); this.dead.delete(sid); this.sleepers.delete(sid); this.craftSys?.close(sid); }
+  beforeLeave(client) { const sid = client.sessionId; this.invs.delete(sid); this.mining.delete(sid); this.stat.delete(sid); this.dead.delete(sid); this.sleepers.delete(sid); this.craftSys?.close(sid); this.spawns.delete(sid); this.mobs?.hitCd.delete(sid); }
   onHit() {}
 
   // ---------------- inventário (por tipo de item; a hotbar são os 9 primeiros) ----------------
