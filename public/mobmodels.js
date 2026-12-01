@@ -8,6 +8,12 @@ const tex = (w, h, paint) => { const c = document.createElement('canvas'); c.wid
 const R = (g, x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
 const noise = (g, w, h, base, cols, seed, density = 0.5) => { const r = rnd(seed); R(g, 0, 0, w, h, base); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (r() < density) R(g, x, y, 1, 1, cols[Math.floor(r() * cols.length)]); };
 const shade = (g, w, h) => { g.fillStyle = 'rgba(0,0,0,0.14)'; g.fillRect(0, h - 2, w, 2); g.fillStyle = 'rgba(255,255,255,0.08)'; g.fillRect(0, 0, w, 1); };
+// pixel art feita à mão: `rows` são strings de 1 letra por pixel, `pal` mapeia letra -> cor ('.' = não pinta)
+const pix = (g, rows, pal, ox = 0, oy = 0) => rows.forEach((row, y) => [...row].forEach((c, x) => { if (pal[c]) R(g, ox + x, oy + y, 1, 1, pal[c]); }));
+const grad = (g, w, h, top, bot) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, top); gr.addColorStop(1, bot); g.fillStyle = gr; g.fillRect(0, 0, w, h); };
+const rim = (g, w, h, light = 'rgba(255,255,255,0.14)', dark = 'rgba(0,0,0,0.28)') => { g.fillStyle = light; g.fillRect(0, 0, w, 1); g.fillRect(0, 0, 1, h); g.fillStyle = dark; g.fillRect(0, h - 1, w, 1); g.fillRect(w - 1, 0, 1, h); }; // luz em cima/esquerda, sombra embaixo/direita
+const blotch = (g, seed, n, cols, w, h, size = 2) => { const r = rnd(seed); for (let k = 0; k < n; k++) { const x = Math.floor(r() * (w - size)), y = Math.floor(r() * (h - size)); R(g, x, y, size, size - (r() < 0.5 ? 1 : 0), cols[k % cols.length]); } }; // manchas agrupadas (não pixel solto)
+const ZP = { S: '#8fa070', L: '#a6b886', D: '#6f8058', K: '#46553a', B: '#17140f', W: '#ece5c8', w: '#c9c19f', R: '#8a3434', H: '#4d382a', h: '#33241a', E: '#ff5030', Y: '#ffd46a' };
 const mats = []; // materiais do mob atual (para piscar de vermelho, branco ou laranja)
 const mat = (t) => { const m = new THREE.MeshLambertMaterial({ map: t }); mats.push(m); return m; };
 // caixa com 6 faces (ordem do Three: +x, -x, +y, -y, +z, -z). `f` = textura única ou lista de 6.
@@ -18,13 +24,47 @@ function limb(w, h, d, f, x, y, z) { const g = new THREE.Group(); const m = box(
 // ---- texturas por mob ----
 const skin = {
   cowBody: (seed) => tex(32, 32, (g, w, h) => { noise(g, w, h, '#f1f1ee', ['#e6e6e2'], seed, 0.2); const r = rnd(seed * 7); for (let k = 0; k < 5; k++) { const x = Math.floor(r() * 26), y = Math.floor(r() * 26), ww = 4 + Math.floor(r() * 7), hh = 3 + Math.floor(r() * 6); R(g, x, y, ww, hh, '#1d1d22'); R(g, x + 1, y - 1, Math.max(1, ww - 2), 1, '#1d1d22'); R(g, x + 1, y + hh, Math.max(1, ww - 2), 1, '#1d1d22'); } shade(g, w, h); }),
-  cloth: (seed) => tex(16, 24, (g, w, h) => { noise(g, w, h, '#8a5cc0', ['#7a4eb0', '#9a6cd0', '#6a40a0'], seed, 0.4); for (let x = 2; x < w; x += 4) R(g, x, 0, 1, h, '#6a40a0'); R(g, 0, h - 3, w, 3, '#4a2c70'); for (let x = 0; x < w; x += 2) R(g, x, h - 1, 1, 1, '#1e1230'); R(g, 0, 5, w, 1, '#ffc23a'); for (let x = 1; x < w; x += 4) R(g, x, 6, 1, 1, '#ffc23a'); }),
-  hoodSide: () => tex(16, 16, (g, w, h) => { noise(g, w, h, '#5a3a86', ['#4c2e74', '#6a46a0'], 12, 0.4); R(g, 0, 0, w, 2, '#3a2458'); }),
-  hoodFace: () => tex(16, 16, (g, w, h) => { noise(g, w, h, '#5a3a86', ['#4c2e74', '#6a46a0'], 12, 0.3); R(g, 2, 3, 12, 11, '#1c0f2c'); R(g, 3, 4, 10, 9, '#0c0514'); R(g, 4, 11, 8, 1, '#8a7ca0'); for (let x = 4; x < 12; x += 2) R(g, x, 11, 1, 2, '#8a7ca0'); }),
-  bone: () => tex(8, 16, (g, w, h) => { noise(g, w, h, '#d6cfdc', ['#c4bccc', '#e4dee8'], 6, 0.35); R(g, 0, 5, w, 1, '#8c8498'); R(g, 0, 11, w, 1, '#8c8498'); }),
-  pod: (seed) => tex(16, 16, (g, w, h) => { noise(g, w, h, '#ff7a4a', ['#f06a3a', '#ff9060', '#e05a30'], seed, 0.45); const r = rnd(seed * 5); for (let k = 0; k < 4; k++) { const x = 1 + Math.floor(r() * 12), y = 1 + Math.floor(r() * 12); R(g, x, y, 2, 2, '#ffd36a'); R(g, x, y, 1, 1, '#fff0b0'); } R(g, 0, 15, w, 1, '#b8381c'); }),
-  podFace: () => tex(16, 16, (g, w, h) => { noise(g, w, h, '#ff7a4a', ['#f06a3a', '#ff9060', '#e05a30'], 55, 0.35); R(g, 3, 9, 10, 6, '#ffc888'); R(g, 2, 3, 5, 4, '#fff6dc'); R(g, 9, 3, 5, 4, '#fff6dc'); R(g, 4, 4, 3, 3, '#2a0b08'); R(g, 9, 4, 3, 3, '#2a0b08'); R(g, 2, 2, 2, 1, '#5a160c'); R(g, 4, 1, 3, 1, '#5a160c'); R(g, 12, 2, 2, 1, '#5a160c'); R(g, 9, 1, 3, 1, '#5a160c'); R(g, 4, 11, 8, 3, '#4a1008'); for (let x = 4; x < 12; x += 2) R(g, x, 11, 1, 1, '#fff6dc'); }),
-  podDark: () => tex(8, 8, (g, w, h) => { R(g, 0, 0, w, h, '#b83a22'); R(g, 0, 0, w, 2, '#d85030'); R(g, 0, 7, w, 1, '#5a160c'); }),
+  zSkin: (seed = 31) => tex(16, 16, (g, w, h) => { grad(g, w, h, '#a2b482', '#82946a'); blotch(g, seed, 3, ['#6f8058', '#7a8b61'], w, h, 3); rim(g, w, h); }),
+  zFace: () => tex(16, 16, (g, w, h) => {
+    grad(g, w, h, '#a2b482', '#84966c');
+    pix(g, ['hHhHHhHHHhHHhHhH', 'HhHHhHHhHhHhHHhH', 'SHhSSHhSSSHhSSHS', 'SSSSSSSSSSSSSSSS', 'DDDDDSSSSSSDDDDD', 'SDKKKDSSSSDKKKDS', 'SDKEEKDSSDKYYKDS', 'SDKKKDSSSSDKKKDS', 'SSDDDSSDDSSDDDSS', 'SSSSSSSDDSSSSSSS', 'SSSSSSSSSSSSSSSS', 'SSDBBBBBBBBBBDSS', 'SSBWWBWWBWWBWWBS', 'SSBWRRRRRRRRWBSS', 'SDDBBBBBBBBBBDDS', 'DDDDDDDDDDDDDDDD'], ZP);
+    pix(g, ['K', 'K', 'K', 'K'], ZP, 2, 8); R(g, 1, 9, 3, 1, '#46553a'); R(g, 1, 11, 3, 1, '#46553a'); // cicatriz costurada na bochecha
+    R(g, 11, 8, 3, 2, '#6f8058'); R(g, 12, 9, 2, 2, '#46553a'); // pele necrosada
+    rim(g, w, h, 'rgba(255,255,255,0.08)', 'rgba(0,0,0,0.25)');
+  }),
+  zHair: () => tex(16, 16, (g, w, h) => { grad(g, w, h, '#58402e', '#3a281c'); const r = rnd(8); for (let k = 0; k < 9; k++) { const x = Math.floor(r() * 15), y = Math.floor(r() * 10); R(g, x, y, 1, 4 + Math.floor(r() * 3), k % 2 ? '#2a1c12' : '#6a4e38'); } rim(g, w, h); }),
+  zShirt: (seed = 4) => tex(16, 24, (g, w, h) => {
+    grad(g, w, h, '#9a7a56', '#6e5238'); for (const x of [4, 10]) { R(g, x, 0, 1, h, 'rgba(0,0,0,0.18)'); R(g, x + 1, 0, 1, h, 'rgba(255,255,255,0.08)'); }
+    R(g, 0, 7, w, 1, '#58402a'); blotch(g, seed, 3, ['#5a4430', '#4a3624'], w, h, 3);
+    for (let x = 0; x < w; x += 2) { const d = 1 + ((x * 7 + seed) % 3); R(g, x, h - d, 2, d, '#33261a'); } rim(g, w, h);
+  }),
+  zChest: () => tex(16, 24, (g, w, h) => {
+    grad(g, w, h, '#9a7a56', '#6e5238'); for (const x of [2, 13]) { R(g, x, 0, 1, h, 'rgba(0,0,0,0.18)'); } R(g, 0, 7, w, 1, '#58402a');
+    pix(g, ['..KKKKKKKKKK..', '.KKRRRRRRRRKK.', '.KRRRRRRRRRRK.', '.KRRRRRRRRRRK.', '.KRRRRRRRRRRK.', '.KRRRRRRRRRRK.', '.KRRRRRRRRRRK.', '.KRRRRRRRRRRK.', '.KRRRRRRRRRRK.', '.KRRRRRRRRRRK.', '..KKRRRRRRKK..'], { K: '#3a281c', R: '#7a3030' }, 1, 3);
+    for (const y of [5, 7, 9, 11]) { pix(g, ['.wWWWW..WWWWw.'], ZP, 1, y); R(g, 2, y + 1, 3, 1, '#a89e7e'); R(g, 11, y + 1, 3, 1, '#a89e7e'); } R(g, 7, 4, 2, 9, '#d8d0b0'); R(g, 7, 4, 1, 9, '#f4eed8'); // costelas + esterno
+    pix(g, ['...K.....K...', '..KKK...KKK..'], { K: '#3a281c' }, 1, 14); // rasgos
+    for (let x = 0; x < w; x += 2) { const d = 1 + ((x * 5) % 3); R(g, x, h - d, 2, d, '#33261a'); } rim(g, w, h);
+  }),
+  zPants: () => tex(16, 24, (g, w, h) => {
+    grad(g, w, h, '#5a5850', '#3c3a34'); R(g, 7, 2, 1, h - 2, 'rgba(0,0,0,0.22)'); R(g, 0, 0, w, 2, '#2c2a26'); R(g, 3, 9, 4, 3, '#6a6458'); R(g, 3, 9, 4, 1, '#7a7468'); // remendo no joelho
+    R(g, 3, 9, 1, 3, 'rgba(0,0,0,0.25)'); for (let x = 3; x < 7; x += 2) { R(g, x, 10, 1, 1, '#2c2a26'); }
+    for (let x = 0; x < w; x += 2) { const d = 2 + ((x * 3) % 3); R(g, x, h - d, 2, d, '#26241f'); } rim(g, w, h);
+  }),
+  zBare: () => tex(16, 24, (g, w, h) => { grad(g, w, h, '#a2b482', '#7e9066'); blotch(g, 5, 3, ['#6f8058'], w, h, 3); R(g, 0, 9, w, 3, '#d8cfb0'); R(g, 0, 9, w, 1, '#efe8d0'); R(g, 0, 11, w, 1, '#a89e80'); R(g, 0, 15, w, 3, '#d8cfb0'); R(g, 0, 15, w, 1, '#efe8d0'); R(g, 0, 17, w, 1, '#a89e80'); for (let x = 3; x < w; x += 5) R(g, x, 9, 1, 9, 'rgba(0,0,0,0.12)'); rim(g, w, h); }),
+  zArm: () => tex(16, 24, (g, w, h) => {
+    grad(g, w, h, '#a2b482', '#7e9066'); R(g, 0, 0, w, 8, '#8a6a48'); R(g, 0, 0, w, 3, '#9a7a56'); for (let x = 0; x < w; x += 2) R(g, x, 8, 2, 1 + (x % 3), '#33261a');
+    R(g, 0, 11, w, 3, '#d8cfb0'); R(g, 0, 11, w, 1, '#efe8d0'); R(g, 0, 13, w, 1, '#a89e80'); R(g, 0, 17, w, 3, '#d8cfb0'); R(g, 0, 17, w, 1, '#efe8d0'); R(g, 0, 19, w, 1, '#a89e80'); R(g, 3, 20, 4, 3, '#6f8058'); rim(g, w, h);
+  }),
+  zHand: () => tex(8, 8, (g, w, h) => { grad(g, w, h, '#93a574', '#6f8058'); R(g, 0, 5, w, 1, 'rgba(0,0,0,0.2)'); rim(g, w, h); }),
+  pod: (seed = 21) => tex(16, 16, (g, w, h) => { grad(g, w, h, '#ff8a54', '#e0522e'); const r = rnd(seed); for (let k = 0; k < 3; k++) { const x = 1 + Math.floor(r() * 11), y = 1 + Math.floor(r() * 10); pix(g, ['.YY.', 'YWYY', 'YYYK', '.KK.'], { Y: '#ffd46a', W: '#fff2b4', K: '#d89a32' }, x, y); } rim(g, w, h, 'rgba(255,255,255,0.18)', 'rgba(90,20,10,0.4)'); }),
+  podFace: () => tex(16, 16, (g, w, h) => {
+    grad(g, w, h, '#ff8a54', '#e0522e');
+    pix(g, ['.................', '..DD.......DD...'], {}, 0, 0);
+    pix(g, ['................', '.KK..........KK.', '..KKK......KKK..', '...KKK....KKK...', '................', '..WWWW....WWWW..', '.WWWWWW..WWWWWW.', '.WWBBWW..WWBBWW.', '.WWBBWW..WWBBWW.', '..WWWW....WWWW..', '................', '................', '................', '................', '................', '................'], { K: '#6a1a10', W: '#fff6dc', B: '#2a0b08' }, 0, 0);
+    R(g, 3, 10, 10, 5, '#ffc888'); R(g, 3, 10, 10, 1, '#fde0b4'); pix(g, ['KKKKKKKKKK', 'KWKWKWKWKK', 'KKKKKKKKKK'], { K: '#4a1008', W: '#fff6dc' }, 3, 11); R(g, 3, 14, 10, 1, '#e8a868');
+    rim(g, w, h, 'rgba(255,255,255,0.15)', 'rgba(90,20,10,0.4)');
+  }),
+  podDark: () => tex(8, 8, (g, w, h) => { grad(g, w, h, '#c4442a', '#8a2a18'); R(g, 0, 0, w, 1, '#e0603c'); R(g, 0, h - 1, w, 1, '#5a160c'); R(g, w - 1, 0, 1, h, '#6a1a10'); }),
   cowLeg: () => tex(16, 16, (g, w, h) => { R(g, 0, 0, w, h, '#f1f1ee'); R(g, 0, 11, w, 5, '#3a2a26'); R(g, 0, 10, w, 1, '#c8b8b0'); }),
   cowFace: () => tex(16, 16, (g, w, h) => { R(g, 0, 0, w, h, '#f1f1ee'); R(g, 0, 0, 16, 4, '#1d1d22'); R(g, 3, 6, 3, 3, '#ffffff'); R(g, 4, 7, 2, 2, '#1d1d22'); R(g, 10, 6, 3, 3, '#ffffff'); R(g, 10, 7, 2, 2, '#1d1d22'); R(g, 3, 10, 10, 5, '#e8a8a0'); R(g, 5, 12, 2, 2, '#8a4a44'); R(g, 9, 12, 2, 2, '#8a4a44'); }),
   cowSide: () => tex(16, 16, (g, w, h) => { R(g, 0, 0, w, h, '#f1f1ee'); R(g, 0, 0, 16, 5, '#1d1d22'); R(g, 8, 8, 6, 5, '#1d1d22'); }),
@@ -76,27 +116,30 @@ function chicken() {
   return { group: g, height: 0.95, legs, wings, head: headG, gait: 14 };
 }
 const glow = (w, h, d, col, op = 1) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: col, transparent: op < 1, opacity: op })); // brilha, não pisca com o dano
-// Penitente: espectro alto de manto roxo em camadas (barra rasgada), capuz com o rosto vazio e olhos âmbar brilhantes,
-// braços de osso estendidos e uma lanterna de fogo-fátuo; flutua balançando
-function penitente() {
-  const g = new THREE.Group(), lean = new THREE.Group(); lean.rotation.x = 0.1; g.add(lean);
-  const cl = (n) => skin.cloth(n);
-  [[0.78, 0.5, 0.56, 0.25, 4], [0.68, 0.5, 0.5, 0.5, 5], [0.58, 0.5, 0.44, 0.78, 6], [0.5, 0.46, 0.38, 1.06, 7], [0.44, 0.3, 0.34, 1.26, 9]].forEach(([w, h, d, y, sd]) => { const b = box(w, h, d, cl(sd)); b.position.y = y; lean.add(b); });
-  for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2, t = box(0.14, 0.16 + (k % 3) * 0.06, 0.06, skin.hoodSide()); t.position.set(Math.cos(a) * 0.3, 0.1, Math.sin(a) * 0.23); t.rotation.y = -a + Math.PI / 2; lean.add(t); }
-  const sh = box(0.78, 0.16, 0.38, skin.hoodSide()); sh.position.y = 1.38; lean.add(sh);
-  const headG = new THREE.Group(); headG.position.set(0, 1.5, -0.02);
-  const hs = skin.hoodSide(), head = box(0.44, 0.44, 0.44, [hs, hs, hs, hs, hs, skin.hoodFace()]); head.position.y = 0.22; headG.add(head);
-  const peak = box(0.3, 0.22, 0.3, hs); peak.position.set(0, 0.54, 0.06); peak.rotation.x = -0.35; headG.add(peak);
-  const drape = box(0.4, 0.36, 0.1, hs); drape.position.set(0, 0.18, 0.24); drape.rotation.x = 0.12; headG.add(drape);
-  for (const s of [-1, 1]) { const e = glow(0.09, 0.05, 0.03, '#ffc23a'); e.position.set(s * 0.085, 0.2, -0.232); headG.add(e); }
+// Zumbi: morto-vivo encurvado de pele cinza-esverdeada, roupa marrom em trapos, costelas à mostra, ataduras e cabelo desgrenhado,
+// olhos fundos de brilho vermelho/âmbar, boca aberta de dentes tortos e braços estendidos para frente
+function zumbi() {
+  const g = new THREE.Group(), lean = new THREE.Group(); lean.position.set(0, 0.62, 0); lean.rotation.x = 0.26; g.add(lean);
+  const sh = [skin.zShirt(4), skin.zShirt(5), skin.zShirt(6), skin.zPants(), skin.zShirt(7), skin.zChest()];
+  const torso = box(0.56, 0.76, 0.3, sh); torso.position.set(0, 0.42, 0); lean.add(torso);
+  const headG = new THREE.Group(); headG.position.set(0, 0.88, -0.1);
+  const head = box(0.54, 0.54, 0.54, [skin.zSkin(32), skin.zSkin(33), skin.zHair(), skin.zSkin(34), skin.zSkin(35), skin.zFace()]); head.position.y = 0.27; headG.add(head);
+  for (const [x, z, w, ry] of [[-0.14, -0.1, 0.2, 0.3], [0.1, 0.05, 0.22, -0.4], [-0.02, 0.2, 0.2, 0.2]]) { const t = box(w, 0.1, 0.16, skin.zHair()); t.position.set(x, 0.58, z); t.rotation.set(0.1, ry, x * 2); headG.add(t); } // mechas
+  for (const s of [-1, 1]) { const e = glow(0.055, 0.045, 0.02, s < 0 ? '#ff5030' : '#ffd46a'); e.position.set(s * 0.14, 0.3, -0.272); headG.add(e); }
   lean.add(headG);
   const arms = [-1, 1].map((s) => {
-    const a = new THREE.Group(); a.position.set(s * 0.42, 1.36, 0); const sl = box(0.15, 0.5, 0.15, cl(8)); sl.position.y = -0.25; a.add(sl);
-    const hand = box(0.1, 0.12, 0.1, skin.bone()); hand.position.y = -0.56; a.add(hand); for (const f of [-1, 0, 1]) { const fi = box(0.03, 0.12, 0.03, skin.bone()); fi.position.set(f * 0.035, -0.68, 0); a.add(fi); }
+    const a = limb(0.22, 0.76, 0.22, skin.zArm(), s * 0.4, 0.74, 0); a.rotation.z = s * 0.05;
+    const hand = box(0.17, 0.17, 0.17, skin.zHand()); hand.position.set(0, -0.82, 0); a.add(hand);
+    for (const f of [-1, 0, 1]) { const fi = box(0.05, 0.15, 0.05, skin.zHand()); fi.position.set(f * 0.06, -0.97, 0); fi.rotation.x = 0.35; a.add(fi); }
     lean.add(a); return a;
   });
-  const lamp = new THREE.Group(); lamp.position.set(0, -0.76, 0); arms[1].add(lamp); lamp.add(glow(0.1, 0.1, 0.1, '#8affc8'), glow(0.2, 0.2, 0.2, '#8affc8', 0.2));
-  return { group: g, height: 1.9, legs: [], arms, head: headG, body: lean, gait: 7, float: true };
+  const legs = [-1, 1].map((s) => {
+    const l = limb(0.27, 0.66, 0.27, skin.zPants(), s * 0.15, 0.66, 0);
+    if (s > 0) { const bare = box(0.28, 0.3, 0.28, skin.zBare()); bare.position.y = -0.5; l.add(bare); }
+    const foot = box(0.3, 0.12, 0.38, skin.zHand()); foot.position.set(0, -0.64, -0.05); l.add(foot);
+    g.add(l); return l;
+  });
+  return { group: g, height: 1.95, legs, arms, head: headG, gait: 8 };
 }
 // Estourão: bolota quadrada cor de brasa com pintas de esporo, cara zangada, coroa de espinhos e pavio aceso; incha antes de estourar
 function estourao() {
@@ -111,7 +154,7 @@ function estourao() {
 
 export function makeMob(type) {
   mats.length = 0;
-  const made = [cow, sheep, chicken, penitente, estourao][type](), mine = mats.slice(); mats.length = 0;
+  const made = [cow, sheep, chicken, zumbi, estourao][type](), mine = mats.slice(); mats.length = 0;
   if (type >= 3) mine.forEach((m) => { m.emissiveMap = m.map; m.needsUpdate = true; });
   const S = { phase: Math.random() * 6, flash: 0, headY: 0, eatK: 0, fall: 0 };
   const root = new THREE.Group(); root.add(made.group);
@@ -119,7 +162,6 @@ export function makeMob(type) {
   function tick(dt, f) {
     S.phase += dt * (f.moving ? made.gait * Math.min(1.4, 0.6 + f.speed * 0.25) : 0); const sw = f.moving ? Math.sin(S.phase) * 0.75 : 0;
     made.legs?.forEach((l, i) => { l.rotation.x = (made.legs.length === 4 ? (i === 0 || i === 3 ? 1 : -1) : (i === 0 ? 1 : -1)) * sw; });
-    if (made.float) { made.group.position.y = 0.06 + Math.sin(f.t * 2.4) * 0.05; made.body.rotation.z = Math.sin(f.t * 1.6) * 0.04 + (f.moving ? Math.sin(S.phase * 0.5) * 0.05 : 0); made.body.rotation.x = 0.1 + (f.moving ? 0.1 : 0); }
     if (made.tip) made.tip.scale.setScalar(1 + Math.sin(f.t * 18) * 0.25 + (f.sw || 0) * 0.8);
     if (made.arms) made.arms.forEach((a, i) => { a.rotation.x = -1.4 + (i === 0 ? 1 : -1) * Math.sin(S.phase) * 0.12 + Math.sin(f.t * 2.2) * 0.04; });
     if (made.wings) made.wings.forEach((w) => { const flap = f.air || (f.moving && f.speed > 3.4) ? Math.sin(f.t * 34) * 0.9 + 0.7 : 0.05; w.rotation.z = w.userData.s * flap; });

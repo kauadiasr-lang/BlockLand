@@ -1,5 +1,5 @@
 // One Block: os mobs (criaturas). Definições compartilhadas entre servidor (IA, física, drops) e cliente (modelos e animação).
-// Começa com 5: vaca, ovelha e galinha (passivos, cada um com um comportamento) e penitente e estourao (hostis, bem diferentes entre si).
+// Começa com 5: vaca, ovelha e galinha (passivos, cada um com um comportamento) e zumbi e estourao (hostis, bem diferentes entre si).
 import { B } from './blocks.js';
 import { IT } from './survival.js';
 
@@ -11,7 +11,7 @@ export const MOBS = [
   { id: MOB.COW, name: 'Vaca', hp: 10, speed: 2.0, hostile: false, drops: [[IT.LEATHER, 0, 2], [IT.BEEF, 1, 3]], weight: 3 },
   { id: MOB.SHEEP, name: 'Ovelha', hp: 8, speed: 2.1, hostile: false, drops: [[B.WOOL_WHITE, 1, 2], [IT.MUTTON, 1, 2]], weight: 4 },
   { id: MOB.CHICKEN, name: 'Galinha', hp: 4, speed: 2.4, hostile: false, drops: [[IT.FEATHER, 0, 2], [IT.CHICKEN, 1, 1]], weight: 3 },
-  { id: MOB.ZOMBIE, name: 'Penitente', hp: 20, speed: 2.9, hostile: true, dmg: 3, drops: [[IT.ROTTEN, 0, 2]], rare: [[IT.IRON_INGOT, 0.05], [IT.CARROT, 0.06], [IT.POTATO, 0.06]], weight: 65 },
+  { id: MOB.ZOMBIE, name: 'Zumbi', hp: 20, speed: 2.9, hostile: true, dmg: 3, drops: [[IT.ROTTEN, 0, 2]], rare: [[IT.IRON_INGOT, 0.05], [IT.CARROT, 0.06], [IT.POTATO, 0.06]], weight: 65 },
   { id: MOB.POD, name: 'Estourão', hp: 20, speed: 2.6, hostile: true, drops: [[IT.GUNPOWDER, 1, 2]], weight: 35 },
 ];
 export const POD = { fuse: 1.5, trigger: 2.4, cancel: 6.5, radius: 2.6, maxDmg: 18 };

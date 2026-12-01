@@ -1,6 +1,6 @@
 // One Block: mobs no servidor. Física compartilhada (a mesma dos jogadores), IA simples por tipo, nascimento por luz e hora do dia, combate e drops.
 //  - Vaca: passeia, foge quando machucada.            - Ovelha: passeia e come grama (a grama vira terra e ela se cura).
-//  - Galinha: ágil, cai devagar e bota ovos.           - Penitente: persegue e bate; pega fogo ao sol.
+//  - Galinha: ágil, cai devagar e bota ovos.           - Zumbi: persegue e bate; pega fogo ao sol.
 //  - Estourão: persegue em silêncio, acende o pavio perto de você e EXPLODE (fura o chão e machuca).
 import { Mob as MobSchema } from './rooms.js';
 import { advance, newBody, MOVE } from '../shared/physics.js';
