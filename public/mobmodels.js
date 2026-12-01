@@ -18,13 +18,13 @@ function limb(w, h, d, f, x, y, z) { const g = new THREE.Group(); const m = box(
 // ---- texturas por mob ----
 const skin = {
   cowBody: (seed) => tex(32, 32, (g, w, h) => { noise(g, w, h, '#f1f1ee', ['#e6e6e2'], seed, 0.2); const r = rnd(seed * 7); for (let k = 0; k < 5; k++) { const x = Math.floor(r() * 26), y = Math.floor(r() * 26), ww = 4 + Math.floor(r() * 7), hh = 3 + Math.floor(r() * 6); R(g, x, y, ww, hh, '#1d1d22'); R(g, x + 1, y - 1, Math.max(1, ww - 2), 1, '#1d1d22'); R(g, x + 1, y + hh, Math.max(1, ww - 2), 1, '#1d1d22'); } shade(g, w, h); }),
-  robe: (seed) => tex(16, 32, (g, w, h) => { noise(g, w, h, '#4a3558', ['#3e2c4a', '#56406a', '#34243f'], seed, 0.45); const r = rnd(seed); for (let k = 0; k < 5; k++) R(g, Math.floor(r() * 14), 6 + Math.floor(r() * 20), 1, 3 + Math.floor(r() * 4), '#2a1c33'); for (let x = 0; x < w; x += 2) R(g, x, h - 1 - (x % 4 === 0 ? 2 : 0), 2, 3, '#1c1224'); R(g, 0, 10, w, 1, '#7a5a3c'); }),
-  hood: () => tex(16, 16, (g, w, h) => { noise(g, w, h, '#3e2c4a', ['#34243f', '#4a3558'], 12, 0.4); }),
-  ashen: () => tex(16, 16, (g, w, h) => { noise(g, w, h, '#b9b3c4', ['#a8a1b6', '#c6c0d0', '#9a93a8'], 14, 0.5); }),
-  bone: () => tex(8, 16, (g, w, h) => { noise(g, w, h, '#cfc8d6', ['#bdb5c6', '#dcd6e2'], 6, 0.4); R(g, 0, 5, w, 1, '#8c8498'); R(g, 0, 11, w, 1, '#8c8498'); }),
-  pod: (seed) => tex(64, 32, (g, w, h) => { noise(g, w, h, '#d86a2a', ['#c85a20', '#e47a38', '#b84c18'], seed, 0.5); const r = rnd(seed * 3); for (let k = 0; k < 16; k++) { const x = Math.floor(r() * 60), y = Math.floor(r() * 28); R(g, x, y, 3, 3, '#f4d27a'); R(g, x + 1, y + 1, 1, 1, '#fff1b8'); } }),
-  podBelly: () => tex(16, 16, (g, w, h) => { noise(g, w, h, '#f0cf8a', ['#e6bf72', '#f8dc9c'], 9, 0.4); }),
-  podSpike: () => tex(8, 8, (g, w, h) => { R(g, 0, 0, w, h, '#7a2a14'); R(g, 0, 0, w, 2, '#a8401c'); }),
+  cloth: (seed) => tex(16, 24, (g, w, h) => { noise(g, w, h, '#8a5cc0', ['#7a4eb0', '#9a6cd0', '#6a40a0'], seed, 0.4); for (let x = 2; x < w; x += 4) R(g, x, 0, 1, h, '#6a40a0'); R(g, 0, h - 3, w, 3, '#4a2c70'); for (let x = 0; x < w; x += 2) R(g, x, h - 1, 1, 1, '#1e1230'); R(g, 0, 5, w, 1, '#ffc23a'); for (let x = 1; x < w; x += 4) R(g, x, 6, 1, 1, '#ffc23a'); }),
+  hoodSide: () => tex(16, 16, (g, w, h) => { noise(g, w, h, '#5a3a86', ['#4c2e74', '#6a46a0'], 12, 0.4); R(g, 0, 0, w, 2, '#3a2458'); }),
+  hoodFace: () => tex(16, 16, (g, w, h) => { noise(g, w, h, '#5a3a86', ['#4c2e74', '#6a46a0'], 12, 0.3); R(g, 2, 3, 12, 11, '#1c0f2c'); R(g, 3, 4, 10, 9, '#0c0514'); R(g, 4, 11, 8, 1, '#8a7ca0'); for (let x = 4; x < 12; x += 2) R(g, x, 11, 1, 2, '#8a7ca0'); }),
+  bone: () => tex(8, 16, (g, w, h) => { noise(g, w, h, '#d6cfdc', ['#c4bccc', '#e4dee8'], 6, 0.35); R(g, 0, 5, w, 1, '#8c8498'); R(g, 0, 11, w, 1, '#8c8498'); }),
+  pod: (seed) => tex(16, 16, (g, w, h) => { noise(g, w, h, '#ff7a4a', ['#f06a3a', '#ff9060', '#e05a30'], seed, 0.45); const r = rnd(seed * 5); for (let k = 0; k < 4; k++) { const x = 1 + Math.floor(r() * 12), y = 1 + Math.floor(r() * 12); R(g, x, y, 2, 2, '#ffd36a'); R(g, x, y, 1, 1, '#fff0b0'); } R(g, 0, 15, w, 1, '#b8381c'); }),
+  podFace: () => tex(16, 16, (g, w, h) => { noise(g, w, h, '#ff7a4a', ['#f06a3a', '#ff9060', '#e05a30'], 55, 0.35); R(g, 3, 9, 10, 6, '#ffc888'); R(g, 2, 3, 5, 4, '#fff6dc'); R(g, 9, 3, 5, 4, '#fff6dc'); R(g, 4, 4, 3, 3, '#2a0b08'); R(g, 9, 4, 3, 3, '#2a0b08'); R(g, 2, 2, 2, 1, '#5a160c'); R(g, 4, 1, 3, 1, '#5a160c'); R(g, 12, 2, 2, 1, '#5a160c'); R(g, 9, 1, 3, 1, '#5a160c'); R(g, 4, 11, 8, 3, '#4a1008'); for (let x = 4; x < 12; x += 2) R(g, x, 11, 1, 1, '#fff6dc'); }),
+  podDark: () => tex(8, 8, (g, w, h) => { R(g, 0, 0, w, h, '#b83a22'); R(g, 0, 0, w, 2, '#d85030'); R(g, 0, 7, w, 1, '#5a160c'); }),
   cowLeg: () => tex(16, 16, (g, w, h) => { R(g, 0, 0, w, h, '#f1f1ee'); R(g, 0, 11, w, 5, '#3a2a26'); R(g, 0, 10, w, 1, '#c8b8b0'); }),
   cowFace: () => tex(16, 16, (g, w, h) => { R(g, 0, 0, w, h, '#f1f1ee'); R(g, 0, 0, 16, 4, '#1d1d22'); R(g, 3, 6, 3, 3, '#ffffff'); R(g, 4, 7, 2, 2, '#1d1d22'); R(g, 10, 6, 3, 3, '#ffffff'); R(g, 10, 7, 2, 2, '#1d1d22'); R(g, 3, 10, 10, 5, '#e8a8a0'); R(g, 5, 12, 2, 2, '#8a4a44'); R(g, 9, 12, 2, 2, '#8a4a44'); }),
   cowSide: () => tex(16, 16, (g, w, h) => { R(g, 0, 0, w, h, '#f1f1ee'); R(g, 0, 0, 16, 5, '#1d1d22'); R(g, 8, 8, 6, 5, '#1d1d22'); }),
@@ -75,45 +75,52 @@ function chicken() {
   const legs = [-1, 1].map((s) => { const l = limb(0.05, 0.34, 0.05, tex(4, 4, (gg) => R(gg, 0, 0, 4, 4, '#f0b020')), s * 0.1, 0.36, 0.04); const foot = box(0.14, 0.03, 0.16, tex(4, 4, (gg) => R(gg, 0, 0, 4, 4, '#f0b020'))); foot.position.set(0, -0.34, -0.04); l.add(foot); g.add(l); return l; });
   return { group: g, height: 0.95, legs, wings, head: headG, gait: 14 };
 }
-const glow = (w, h, d, col) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: col })); // brilha, não pisca com o dano
-// Penitente: figura encurvada de manto roxo rasgado, capuz fundo, rosto cinzento e olhos âmbar brilhantes, braços longos e ossudos
+const glow = (w, h, d, col, op = 1) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: col, transparent: op < 1, opacity: op })); // brilha, não pisca com o dano
+// Penitente: espectro alto de manto roxo em camadas (barra rasgada), capuz com o rosto vazio e olhos âmbar brilhantes,
+// braços de osso estendidos e uma lanterna de fogo-fátuo; flutua balançando
 function penitente() {
-  const g = new THREE.Group(), lean = new THREE.Group(); lean.position.set(0, 0.62, 0); lean.rotation.x = 0.28; g.add(lean);
-  const robe = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.36, 1.05, 7, 1, true), mat(skin.robe(4))); robe.position.set(0, 0.45, 0); robe.material.side = THREE.DoubleSide; lean.add(robe);
-  const shoulders = box(0.62, 0.2, 0.34, skin.robe(5)); shoulders.position.set(0, 0.96, 0); lean.add(shoulders);
-  const headG = new THREE.Group(); headG.position.set(0, 1.12, -0.04);
-  const face = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), mat(skin.ashen())); face.position.y = 0.12; face.scale.set(0.9, 1.1, 0.95); headG.add(face);
-  const hood = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.46, 7), mat(skin.hood())); hood.position.set(0, 0.28, 0.05); hood.rotation.x = -0.35; headG.add(hood);
-  const brim = box(0.46, 0.1, 0.3, skin.hood()); brim.position.set(0, 0.2, -0.1); brim.rotation.x = 0.18; headG.add(brim);
-  for (const s of [-1, 1]) { const eye = glow(0.07, 0.05, 0.03, '#ffb020'); eye.position.set(s * 0.08, 0.1, -0.2); headG.add(eye); }
-  const jaw = box(0.14, 0.05, 0.04, tex(4, 4, (gg) => R(gg, 0, 0, 4, 4, '#1a1020'))); jaw.position.set(0, -0.02, -0.19); headG.add(jaw);
+  const g = new THREE.Group(), lean = new THREE.Group(); lean.rotation.x = 0.1; g.add(lean);
+  const cl = (n) => skin.cloth(n);
+  [[0.78, 0.5, 0.56, 0.25, 4], [0.68, 0.5, 0.5, 0.5, 5], [0.58, 0.5, 0.44, 0.78, 6], [0.5, 0.46, 0.38, 1.06, 7], [0.44, 0.3, 0.34, 1.26, 9]].forEach(([w, h, d, y, sd]) => { const b = box(w, h, d, cl(sd)); b.position.y = y; lean.add(b); });
+  for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2, t = box(0.14, 0.16 + (k % 3) * 0.06, 0.06, skin.hoodSide()); t.position.set(Math.cos(a) * 0.3, 0.1, Math.sin(a) * 0.23); t.rotation.y = -a + Math.PI / 2; lean.add(t); }
+  const sh = box(0.78, 0.16, 0.38, skin.hoodSide()); sh.position.y = 1.38; lean.add(sh);
+  const headG = new THREE.Group(); headG.position.set(0, 1.5, -0.02);
+  const hs = skin.hoodSide(), head = box(0.44, 0.44, 0.44, [hs, hs, hs, hs, hs, skin.hoodFace()]); head.position.y = 0.22; headG.add(head);
+  const peak = box(0.3, 0.22, 0.3, hs); peak.position.set(0, 0.54, 0.06); peak.rotation.x = -0.35; headG.add(peak);
+  const drape = box(0.4, 0.36, 0.1, hs); drape.position.set(0, 0.18, 0.24); drape.rotation.x = 0.12; headG.add(drape);
+  for (const s of [-1, 1]) { const e = glow(0.09, 0.05, 0.03, '#ffc23a'); e.position.set(s * 0.085, 0.2, -0.232); headG.add(e); }
   lean.add(headG);
-  const arms = [-1, 1].map((s) => { const a = new THREE.Group(); a.position.set(s * 0.36, 0.94, 0); const up = box(0.1, 0.5, 0.1, skin.bone()); up.position.y = -0.25; a.add(up); const fore = box(0.09, 0.46, 0.09, skin.bone()); fore.position.set(0, -0.5, 0); fore.rotation.x = 0.1; up.add(fore); fore.position.y = -0.4; for (const c of [-1, 0, 1]) { const claw = box(0.025, 0.14, 0.025, skin.bone()); claw.position.set(c * 0.03, -0.3, 0); fore.add(claw); } a.rotation.x = -1.25; lean.add(a); return a; });
-  const legs = [-1, 1].map((s) => { const l = limb(0.09, 0.62, 0.09, skin.bone(), s * 0.1, 0.62, 0); g.add(l); return l; });
-  return { group: g, height: 1.8, legs, arms, head: headG, gait: 8 };
+  const arms = [-1, 1].map((s) => {
+    const a = new THREE.Group(); a.position.set(s * 0.42, 1.36, 0); const sl = box(0.15, 0.5, 0.15, cl(8)); sl.position.y = -0.25; a.add(sl);
+    const hand = box(0.1, 0.12, 0.1, skin.bone()); hand.position.y = -0.56; a.add(hand); for (const f of [-1, 0, 1]) { const fi = box(0.03, 0.12, 0.03, skin.bone()); fi.position.set(f * 0.035, -0.68, 0); a.add(fi); }
+    lean.add(a); return a;
+  });
+  const lamp = new THREE.Group(); lamp.position.set(0, -0.76, 0); arms[1].add(lamp); lamp.add(glow(0.1, 0.1, 0.1, '#8affc8'), glow(0.2, 0.2, 0.2, '#8affc8', 0.2));
+  return { group: g, height: 1.9, legs: [], arms, head: headG, body: lean, gait: 7, float: true };
 }
-// Estourão: bolota de esporos laranja e pintada, com barriga clara, olhos zangados e espinhos; incha e pisca antes de estourar
+// Estourão: bolota quadrada cor de brasa com pintas de esporo, cara zangada, coroa de espinhos e pavio aceso; incha antes de estourar
 function estourao() {
-  const g = new THREE.Group(), body = new THREE.Mesh(new THREE.IcosahedronGeometry(0.46, 1), mat(skin.pod(21))); body.position.y = 0.72; body.scale.set(1, 0.92, 1); g.add(body);
-  const belly = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 6), mat(skin.podBelly())); belly.position.set(0, 0.6, -0.26); belly.scale.set(1, 0.9, 0.55); g.add(belly);
-  const headG = new THREE.Group(); headG.position.set(0, 0.9, -0.02);
-  for (const s of [-1, 1]) { const eye = glow(0.13, 0.12, 0.04, '#fff6d8'); eye.position.set(s * 0.17, 0.02, -0.4); headG.add(eye); const pupil = glow(0.06, 0.07, 0.04, '#2a0a06'); pupil.position.set(s * 0.15, 0.01, -0.425); headG.add(pupil); const brow = glow(0.17, 0.04, 0.04, '#5a1a0c'); brow.position.set(s * 0.17, 0.12, -0.415); brow.rotation.z = s * 0.45; headG.add(brow); }
-  const mouth = glow(0.2, 0.05, 0.04, '#5a1a0c'); mouth.position.set(0, -0.12, -0.42); headG.add(mouth); g.add(headG);
-  for (let k = 0; k < 7; k++) { const a = k * 2.4, y = 0.5 + (k % 3) * 0.2, spike = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.2, 5), mat(skin.podSpike())); const rr = 0.43 - Math.abs(y - 0.72) * 0.3; spike.position.set(Math.cos(a) * rr, y + 0.18, Math.sin(a) * rr * 0.9 + (Math.sin(a) < -0.6 ? 0.25 : 0)); spike.rotation.set(Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9); if (Math.sin(a) > -0.6) g.add(spike); }
-  const fuse = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.3, 6), mat(skin.podSpike())); fuse.position.set(0, 1.28, 0.05); g.add(fuse); const tip = glow(0.08, 0.08, 0.08, '#ffd24a'); tip.position.set(0, 1.46, 0.05); g.add(tip);
-  const legs = [[-0.2, -0.18], [0.2, -0.18], [-0.2, 0.2], [0.2, 0.2]].map(([x, z]) => { const l = limb(0.16, 0.3, 0.16, skin.podSpike(), x, 0.3, z); g.add(l); return l; });
-  return { group: g, height: 1.5, legs, head: headG, gait: 11 };
+  const g = new THREE.Group(), pod = skin.pod(21), dk = skin.podDark();
+  const body = box(0.84, 0.74, 0.74, [pod, pod, skin.pod(22), dk, skin.pod(23), skin.podFace()]); body.position.y = 0.8; g.add(body);
+  for (const [x, y, z, w, h, d] of [[0.43, 0.9, 0.1, 0.06, 0.2, 0.2], [-0.43, 0.7, -0.12, 0.06, 0.18, 0.18], [0.43, 0.62, -0.18, 0.06, 0.14, 0.14], [-0.43, 0.96, 0.16, 0.06, 0.14, 0.14]]) { const sp = box(w, h, d, tex(4, 4, (gg) => { R(gg, 0, 0, 4, 4, '#ffd36a'); R(gg, 0, 0, 2, 2, '#fff0b0'); })); sp.position.set(x, y, z); g.add(sp); }
+  [[-0.24, -0.18, 0.2], [0, 0.1, 0.28], [0.24, -0.1, 0.18], [-0.12, 0.2, 0.16], [0.2, 0.22, 0.2]].forEach(([x, z, h], k) => { const sp = box(0.12, h, 0.12, dk); sp.position.set(x, 1.17 + h / 2, z); sp.rotation.set(Math.sin(k) * 0.25, k, Math.cos(k * 2) * 0.25); g.add(sp); });
+  const fuse = box(0.09, 0.2, 0.09, dk); fuse.position.set(0, 1.45, 0.02); g.add(fuse); const tip = glow(0.13, 0.13, 0.13, '#ffd24a'); tip.position.set(0, 1.6, 0.02); g.add(tip);
+  const legs = [[-0.26, -0.22], [0.26, -0.22], [-0.26, 0.22], [0.26, 0.22]].map(([x, z]) => { const l = limb(0.24, 0.4, 0.24, dk, x, 0.4, z); g.add(l); return l; });
+  return { group: g, height: 1.65, legs, head: null, tip, gait: 11 };
 }
 
 export function makeMob(type) {
   mats.length = 0;
   const made = [cow, sheep, chicken, penitente, estourao][type](), mine = mats.slice(); mats.length = 0;
+  if (type >= 3) mine.forEach((m) => { m.emissiveMap = m.map; m.needsUpdate = true; });
   const S = { phase: Math.random() * 6, flash: 0, headY: 0, eatK: 0, fall: 0 };
   const root = new THREE.Group(); root.add(made.group);
   // f = { moving, hurt, burn, eat, sw, speed, air, look (guinada desejada da cabeça, radianos), t }
   function tick(dt, f) {
     S.phase += dt * (f.moving ? made.gait * Math.min(1.4, 0.6 + f.speed * 0.25) : 0); const sw = f.moving ? Math.sin(S.phase) * 0.75 : 0;
     made.legs?.forEach((l, i) => { l.rotation.x = (made.legs.length === 4 ? (i === 0 || i === 3 ? 1 : -1) : (i === 0 ? 1 : -1)) * sw; });
+    if (made.float) { made.group.position.y = 0.06 + Math.sin(f.t * 2.4) * 0.05; made.body.rotation.z = Math.sin(f.t * 1.6) * 0.04 + (f.moving ? Math.sin(S.phase * 0.5) * 0.05 : 0); made.body.rotation.x = 0.1 + (f.moving ? 0.1 : 0); }
+    if (made.tip) made.tip.scale.setScalar(1 + Math.sin(f.t * 18) * 0.25 + (f.sw || 0) * 0.8);
     if (made.arms) made.arms.forEach((a, i) => { a.rotation.x = -1.4 + (i === 0 ? 1 : -1) * Math.sin(S.phase) * 0.12 + Math.sin(f.t * 2.2) * 0.04; });
     if (made.wings) made.wings.forEach((w) => { const flap = f.air || (f.moving && f.speed > 3.4) ? Math.sin(f.t * 34) * 0.9 + 0.7 : 0.05; w.rotation.z = w.userData.s * flap; });
     if (made.head) { S.headY += (Math.max(-0.7, Math.min(0.7, f.look || 0)) - S.headY) * Math.min(1, dt * 8); made.head.rotation.y = S.headY; S.eatK += ((f.eat ? 1 : 0) - S.eatK) * Math.min(1, dt * 7); made.head.rotation.x = S.eatK * 0.95 + (f.moving ? Math.sin(S.phase * 2) * 0.05 : 0); }
@@ -121,10 +128,11 @@ export function makeMob(type) {
     S.flash = f.hurt ? 1 : Math.max(0, S.flash - dt * 4); let r = S.flash * 0.7, gg = 0, b = 0;
     if (f.burn) { r = Math.max(r, 0.55 + Math.sin(f.t * 24) * 0.2); gg = 0.22; }
     if (f.sw > 0) { const w = (Math.sin(f.t * (10 + f.sw * 14)) > 0 ? 0.8 : 0.1) * Math.min(1, f.sw * 2); r = gg = b = Math.max(w, r); }
-    mine.forEach((m) => m.emissive.setRGB(r, gg, b));
+    const base = type >= 3 ? 0.38 : 0; // os monstros têm brilho próprio: continuam visíveis no escuro
+    mine.forEach((m) => m.emissive.setRGB(base + r, base + gg, base + b));
     root.scale.set(1 + (f.sw || 0) * 0.32, 1 + (f.sw || 0) * 0.12, 1 + (f.sw || 0) * 0.32);
   }
   return { group: root, height: made.height, tick };
 }
-export const MOB_BOX = [[0.45, 1.4], [0.45, 1.3], [0.28, 0.85], [0.38, 1.8], [0.5, 1.5]]; // meia largura e altura da caixa de acerto de cada tipo
+export const MOB_BOX = [[0.45, 1.4], [0.45, 1.3], [0.28, 0.85], [0.4, 1.9], [0.45, 1.65]]; // meia largura e altura da caixa de acerto de cada tipo
 export { MOB };
