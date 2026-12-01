@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { OB_PHASES } from '/shared/oneblock.js';
-import { ITEMS, IT, HOTBAR, HUNGER, DAY, skyFactor, isNight, LightMap, itemName, isBlockItem, PLANT } from '/shared/survival.js';
+import { RECIPES, SMELT, SMELT_TIME, ITEMS, IT, HOTBAR, HUNGER, DAY, skyFactor, isNight, LightMap, itemName, isBlockItem, PLANT } from '/shared/survival.js';
 import { iconOf } from './icons.js';
 import { labelSprite } from './avatar.js';
 import { sfx } from './sfx.js';
 import { makeMob, MOB_BOX } from './mobmodels.js';
 import { ST } from '/shared/mobs.js';
+import { B } from '/shared/blocks.js';
 
 const esc = (s) => String(s).replace(/</g, '&lt;');
 const phaseIdx = (name) => Math.max(0, OB_PHASES.findIndex((p) => p.name === name));
@@ -57,6 +58,9 @@ export function createOneBlock(ctx) {
     room.onMessage('obPhase', (m) => { banner(`Fase ${m.n}: ${m.name}`, 2800); sfx.event(); });
     room.onMessage('obDay', (m) => { banner(m.night ? '🌙 Anoiteceu' : '☀ Amanheceu', 2400); (m.night ? sfx.alarm : sfx.win)?.(); });
     room.onMessage('ate', () => sfx.heal?.());
+    room.onMessage('ui', (m) => { if (m.kind === 'furnace') { S.furn = null; S.mode = 'furnace'; } else S.mode = 'craft'; openInv(room); });
+    room.onMessage('furn', (m) => { if (m.closed) { if (S.mode === 'furnace') { S.mode = ''; if (S.invOpen) renderInv(room); } return; } S.furn = m; if (S.invOpen) renderInv(room); });
+    room.onMessage('crafted', () => { sfx.coin(); setTimeout(() => S.invOpen && renderInv(room), 120); });
     room.onMessage('died', () => { sfx.lose(); closeInv(); });
     room.onMessage('respawned', () => { G.obSel = 0; sfx.portal?.(); });
     room.onMessage('sleep', () => { const d = $('damage'); d.style.background = '#000'; d.style.opacity = 1; setTimeout(() => { d.style.opacity = 0; d.style.background = ''; }, 900); });
@@ -118,12 +122,25 @@ export function createOneBlock(ctx) {
   const onWheel = (dy, room) => select(room, (G.obSel + (dy > 0 ? 1 : HOTBAR - 1)) % HOTBAR);
 
   // ---- inventário (E ou I): clicar num item o leva para o slot selecionado da hotbar ----
-  function closeInv() { if (!S.invOpen) return; S.invOpen = false; G.shopOpen = false; $('obInv')?.classList.add('hidden'); }
-  function toggleInv(room) { if (S.invOpen) { closeInv(); return; } S.invOpen = true; G.shopOpen = true; G.keys = {}; document.exitPointerLock?.(); renderInv(room); $('obInv').classList.remove('hidden'); }
+  function closeInv(room) { if (!S.invOpen) return; S.invOpen = false; G.shopOpen = false; if (S.mode === 'furnace') G.room?.send('uiClose'); S.mode = ''; S.furn = null; $('obInv')?.classList.add('hidden'); }
+  function openInv(room) { S.invOpen = true; G.shopOpen = true; G.keys = {}; document.exitPointerLock?.(); renderInv(room); $('obInv').classList.remove('hidden'); }
+  function toggleInv(room) { if (S.invOpen) { closeInv(); return; } S.mode = ''; openInv(room); }
+  const nearTable = (me) => { const w = G.world; if (!w || !me) return false; const cx = Math.floor(me.x), cy = Math.floor(me.y), cz = Math.floor(me.z); for (let x = cx - 5; x <= cx + 5; x++) for (let y = cy - 3; y <= cy + 3; y++) for (let z = cz - 5; z <= cz + 5; z++) if (w.get(x, y, z) === B.CRAFTING) return true; return false; };
+  const cell = (id, n, extra = '') => `<div class="obitem ${extra}" title="${esc(itemName(id))}"><img src="${iconOf(id)}" alt=""><small>${n}</small></div>`;
   function renderInv(room) {
-    const me = room.state.players.get(room.sessionId), el = $('obInv'); if (!me || !el) return; const list = parseInv(me.inv);
-    el.innerHTML = `<div class="obtitle">Inventário <small>(clique para levar ao slot ${G.obSel + 1} da hotbar · E fecha)</small></div><div class="obgrid">${list.map((it, i) => `<div class="obitem ${i < HOTBAR ? 'hot' : ''}" data-id="${it.id}" title="${esc(itemName(it.id))}"><img src="${iconOf(it.id)}" alt=""><small>${it.n}</small></div>`).join('') || '<div class="obempty">Vazio. Quebre o bloco mágico!</div>'}</div>`;
-    el.querySelectorAll('.obitem').forEach((d) => (d.onclick = () => { room.send('invMove', { id: Number(d.dataset.id), to: G.obSel }); setTimeout(() => renderInv(room), 140); sfx.click(); }));
+    const me = room.state.players.get(room.sessionId), el = $('obInv'); if (!me || !el) return; const list = parseInv(me.inv), have = (id) => list.find((e) => e.id === id)?.n || 0, table = nearTable(me);
+    let html = `<div class="obtitle">Inventário <small>(clique para levar ao slot ${G.obSel + 1} da hotbar · E fecha)</small></div><div class="obgrid">${list.map((it, i) => `<div class="obitem ${i < HOTBAR ? 'hot' : ''}" data-id="${it.id}" title="${esc(itemName(it.id))}"><img src="${iconOf(it.id)}" alt=""><small>${it.n}</small></div>`).join('') || '<div class="obempty">Vazio. Quebre o bloco mágico!</div>'}</div>`;
+    if (S.mode === 'furnace') {
+      const f = S.furn, can = SMELT.filter((r) => have(r.in) > 0);
+      html += `<div class="obtitle sub">Fornalha <small>${f ? `combustível ${f.fuel} · ${f.q.reduce((a, e) => a + e.n, 0)} na fila (${SMELT_TIME}s cada)` : '...'}</small></div><div class="obcraft">${can.map((r) => `<button class="obrec" data-smelt="${r.in}">${cell(r.in, have(r.in))}<span>→</span>${cell(r.out, 1)}<em>Fundir</em></button>`).join('') || '<div class="obempty">Nada para fundir no inventário (minério, areia, pedregulho, lenha, carne crua, batata).</div>'}</div>`;
+      const out = f ? Object.entries(f.out) : []; if (out.length) html += `<button class="obrec take" data-collect="1">Coletar: ${out.map(([id, n]) => `${esc(itemName(Number(id)))} ×${n}`).join(', ')}</button>`;
+    }
+    html += `<div class="obtitle sub">Criar <small>${table ? '🔨 bancada por perto' : 'receitas com 🔨 pedem uma bancada de trabalho a até 5 blocos'}</small></div><div class="obcraft">${RECIPES.map((r) => { const ok = r.in.every(([it, k]) => have(it) >= k), locked = r.table && !table; return `<button class="obrec ${ok && !locked ? 'ok' : 'no'}" data-craft="${r.id}" title="${esc(itemName(r.out[0]))}">${r.in.map(([it, k]) => cell(it, k)).join('<span>+</span>')}<span>→</span>${cell(r.out[0], r.out[1], 'res')}${r.table ? '<b>🔨</b>' : ''}</button>`; }).join('')}</div>`;
+    el.innerHTML = html;
+    el.querySelectorAll('.obgrid .obitem').forEach((d) => (d.onclick = () => { room.send('invMove', { id: Number(d.dataset.id), to: G.obSel }); setTimeout(() => renderInv(room), 140); sfx.click(); }));
+    el.querySelectorAll('[data-craft]').forEach((d) => (d.onclick = (e) => { room.send('craft', { id: d.dataset.craft, n: e.shiftKey ? 8 : 1 }); sfx.click(); setTimeout(() => S.invOpen && renderInv(room), 180); }));
+    el.querySelectorAll('[data-smelt]').forEach((d) => (d.onclick = (e) => { room.send('smelt', { id: Number(d.dataset.smelt), n: e.shiftKey ? 16 : 1 }); sfx.click(); }));
+    el.querySelectorAll('[data-collect]').forEach((d) => (d.onclick = () => { room.send('collect'); sfx.coin(); }));
   }
 
   // ---- dia e noite: céu, estrelas e escurecimento (o servidor manda a hora; a luz dos blocos vem do mapa de luz) ----

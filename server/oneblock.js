@@ -6,6 +6,7 @@ import { B, BLOCKS } from '../shared/blocks.js';
 import { CFG } from '../shared/physics.js';
 import { OB_TOP, OB_PHASES, phaseIndexOf, LOOT } from '../shared/oneblock.js';
 import { MobManager } from './obmobs.js';
+import { CraftSystem } from './obcraft.js';
 import { IT, ITEMS, MAX_STACK, MAX_TYPES, HOTBAR, PLANT, INTERACTIVE, mineInfo, dropsOf, toolOf, itemName, isBlockItem, LightMap, DAY, isNight, skyLevel, HUNGER, DEATH_PILE_SECS } from '../shared/survival.js';
 
 export const OB = { reach: 5.6, respawn: 3, goal: OB_PHASES.at(-1).until };
@@ -26,7 +27,11 @@ export class OneBlockRoom extends BaseRoom {
     this.onMessage('use', (c, m) => this.rate(c.sessionId, 'use', 110) && this.onUse(c, m));
     this.onMessage('sel', (c, m) => { const p = this.state.players.get(c.sessionId); if (p) p.sel = Math.max(0, Math.min(HOTBAR - 1, Math.floor(m?.i) || 0)); });
     this.onMessage('invMove', (c, m) => this.invMove(c.sessionId, Math.floor(m?.id), Math.floor(m?.to)));
-    this.mobs = new MobManager(this);
+    this.mobs = new MobManager(this); this.craftSys = new CraftSystem(this);
+    this.onMessage('craft', (c, m) => this.rate(c.sessionId, 'craft', 80) && this.craftSys.craft(c.sessionId, String(m?.id), m?.n));
+    this.onMessage('smelt', (c, m) => this.rate(c.sessionId, 'smelt', 80) && this.craftSys.smelt(c.sessionId, Math.floor(m?.id), m?.n));
+    this.onMessage('collect', (c) => this.rate(c.sessionId, 'collect', 80) && this.craftSys.collect(c.sessionId));
+    this.onMessage('uiClose', (c) => this.craftSys.close(c.sessionId));
     this.onMessage('hitMob', (c, m) => { const p = this.state.players.get(c.sessionId); if (p) this.mobs.hit(c.sessionId, p, String(m?.id)); });
     this.renew();
   }
@@ -37,7 +42,7 @@ export class OneBlockRoom extends BaseRoom {
     this.teleport(sid, spawnAt(this.world.meta.top));
   }
   afterLeave() {}
-  beforeLeave(client) { const sid = client.sessionId; this.invs.delete(sid); this.mining.delete(sid); this.stat.delete(sid); this.dead.delete(sid); this.sleepers.delete(sid); }
+  beforeLeave(client) { const sid = client.sessionId; this.invs.delete(sid); this.mining.delete(sid); this.stat.delete(sid); this.dead.delete(sid); this.sleepers.delete(sid); this.craftSys?.close(sid); }
   onHit() {}
 
   // ---------------- inventário (por tipo de item; a hotbar são os 9 primeiros) ----------------
@@ -89,6 +94,7 @@ export class OneBlockRoom extends BaseRoom {
   breakBlock(sid, p, x, y, z, id, magic, drops) {
     this.setBlock(x, y, z, B.AIR); this.exhaust(sid, 0.015);
     let items = drops ? (magic ? this.magicDrops(this.magic) : dropsOf(id)) : [];
+    if (id === B.FURNACE || id === B.FURNACE_LIT) items = items.concat(this.craftSys.broken(x, y, z));
     if (magic) { this.breaks++; this.state.timer = this.breaks; p.score++; const ph = phaseIndexOf(this.breaks); this.broadcast('obBreak', { x: x + 0.5, y: y + 0.5, z: z + 0.5, id, by: sid }); if (ph !== this.ph) { this.ph = ph; this.broadcast('obPhase', { n: ph + 1, name: OB_PHASES[ph].name }); this.chat(`Nova fase: ${OB_PHASES[ph].name}! O bloco mágico agora solta coisas novas.`); } this.renew(); }
     for (const [it, n] of items) this.give(sid, it, n);
     this.settle(x, y + 1, z); // o que estava em cima (tocha, planta) cai se perder o apoio
@@ -124,7 +130,7 @@ export class OneBlockRoom extends BaseRoom {
   interact(c, p, hit, id) {
     const sid = c.sessionId;
     if (id === B.CRAFTING) c.send('ui', { kind: 'craft', table: true });
-    else if (id === B.FURNACE || id === B.FURNACE_LIT) c.send('ui', { kind: 'furnace', x: hit[0], y: hit[1], z: hit[2] });
+    else if (id === B.FURNACE || id === B.FURNACE_LIT) { this.craftSys.open(sid, hit[0], hit[1], hit[2]); c.send('ui', { kind: 'furnace', x: hit[0], y: hit[1], z: hit[2] }); }
     else if (id === B.BED_RED || id === B.BED_RED_HEAD) this.useBed(c, p, hit, id);
     else if (id === B.CHEST) c.send('deny', { text: 'O baú é decoração: guarde os itens no seu inventário.' });
   }
@@ -219,7 +225,7 @@ export class OneBlockRoom extends BaseRoom {
     this.state.piles.forEach((pile, k) => { pile.ttl -= dt; if (pile.ttl <= 0) this.state.piles.delete(k); });
     this.collectPiles();
     this.lightT += dt; if (this.lightT > 0.5 && this.lm.dirty) { this.lightT = 0; this.lm.update(); }
-    this.mobs.update(dt);
+    this.mobs.update(dt); this.craftSys.update(dt);
   }
   lightAt(x, y, z) { return this.lm.at(x, y, z, skyLevel(this.state.tod)); }
 }

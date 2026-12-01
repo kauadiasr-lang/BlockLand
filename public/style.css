@@ -303,3 +303,10 @@ body.touch #obBoss { top: 58px; transform: translateX(-50%) scale(.8); transform
 #obInv .obitem img { width: 74%; image-rendering: pixelated; } #obInv .obitem small { position: absolute; right: 4px; bottom: 1px; font-size: 14px; color: #fff; text-shadow: 0 1px 0 #000; } #obInv .obempty { grid-column: 1 / -1; color: #aab; padding: 18px; text-align: center; }
 body.touch #obGot { bottom: 150px; }
 @keyframes pop { from { transform: translateX(-12px); opacity: 0; } to { transform: none; opacity: 1; } }
+#obInv .obtitle.sub { margin-top: 14px; font-size: 20px; }
+#obInv .obcraft { display: flex; flex-wrap: wrap; gap: 8px; }
+#obInv .obrec { position: relative; display: flex; align-items: center; gap: 4px; background: #232845; border: 3px solid #121626; border-radius: 10px; padding: 4px 6px; color: #aab; font: inherit; cursor: pointer; }
+#obInv .obrec .obitem { width: 40px; flex: none; cursor: inherit; border-width: 2px; } #obInv .obrec .obitem small { font-size: 11px; }
+#obInv .obrec.ok { border-color: #5fd37a; color: #fff; } #obInv .obrec.ok:hover { background: #2f5a3d; } #obInv .obrec.no { opacity: .45; }
+#obInv .obrec b { position: absolute; right: -6px; top: -9px; font-size: 14px; } #obInv .obrec em { font-style: normal; font-size: 13px; margin-left: 4px; color: #ffe27a; }
+#obInv .obrec.take { margin-top: 8px; background: #3a5a2a; color: #fff; border-color: #8fe36a; padding: 8px 12px; }
