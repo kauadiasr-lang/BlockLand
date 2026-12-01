@@ -4,6 +4,8 @@ import { ITEMS, IT, HOTBAR, HUNGER, DAY, skyFactor, isNight, LightMap, itemName,
 import { iconOf } from './icons.js';
 import { labelSprite } from './avatar.js';
 import { sfx } from './sfx.js';
+import { makeMob, MOB_BOX } from './mobmodels.js';
+import { ST } from '/shared/mobs.js';
 
 const esc = (s) => String(s).replace(/</g, '&lt;');
 const phaseIdx = (name) => Math.max(0, OB_PHASES.findIndex((p) => p.name === name));
@@ -14,14 +16,14 @@ const mixHex = (a, b, t) => { const A = new THREE.Color(a), Bc = new THREE.Color
 // Cliente do One Block (sobrevivência): hotbar e inventário, vida e fome, mineração (barra e rachaduras), itens recebidos, pilhas no chão,
 // dia e noite (céu, estrelas, escurecimento) e a luz por bloco (tochas). Os mobs, a bancada e a fornalha entram em módulos próprios.
 export function createOneBlock(ctx) {
-  const { G, $, toast, banner, burst, scene, camera, aim, raycast, heartIcon } = ctx;
-  const S = { group: null, piles: new Map(), sky: null, skyOn: false, skyT: 0, stars: null, crack: null, crackTex: [], pending: [], lightT: 0, invOpen: false, lastSwing: 0, gotList: [], clock: 0 };
+  const { G, $, toast, banner, burst, scene, camera, aim, raycast, rayBox, heartIcon } = ctx;
+  const S = { group: null, piles: new Map(), sky: null, skyOn: false, skyT: 0, stars: null, crack: null, crackTex: [], pending: [], lightT: 0, invOpen: false, lastSwing: 0, gotList: [], clock: 0, mobs: new Map(), dying: [] };
   G.obSel = 0; G.skyUniform = G.skyUniform || { value: 1 };
 
   function reset() {
-    S.group = null; S.piles.clear(); S.crack = null; S.stars = null; S.pending = []; S.gotList = []; closeInv();
+    S.group = null; S.piles.clear(); S.mobs.clear(); S.dying = []; S.crack = null; S.stars = null; S.pending = []; S.gotList = []; closeInv();
     $('obMine')?.classList.add('hidden'); $('obGot') && ($('obGot').innerHTML = '');
-    if (S.skyOn) { S.skyOn = false; S.sky = null; G.skyUniform.value = 1; G.seaMat?.color.setScalar(1); G.paintSky(G.skyDefault.top, G.skyDefault.horizon, G.skyDefault.fog); } // sai do modo: tudo volta ao normal
+    if (S.skyOn) { S.skyOn = false; S.sky = null; G.skyUniform.value = 1; G.seaMat?.color.setScalar(1); if (G.lights) { G.lights.amb.intensity = G.lights.ambBase; G.lights.dl.intensity = G.lights.dlBase; } G.paintSky(G.skyDefault.top, G.skyDefault.horizon, G.skyDefault.fog); } // sai do modo: tudo volta ao normal
   }
 
   // ---- cenário: estrelas, rachadura sobre o bloco que você quebra, pilhas de itens ----
@@ -58,6 +60,10 @@ export function createOneBlock(ctx) {
     room.onMessage('died', () => { sfx.lose(); closeInv(); });
     room.onMessage('respawned', () => { G.obSel = 0; sfx.portal?.(); });
     room.onMessage('sleep', () => { const d = $('damage'); d.style.background = '#000'; d.style.opacity = 1; setTimeout(() => { d.style.opacity = 0; d.style.background = ''; }, 900); });
+    room.state.mobs.onAdd((mob, id) => addMob(mob, id)); room.state.mobs.onRemove((mob, id) => removeMob(id));
+    room.onMessage('mobHit', (m) => { const e = S.mobs.get(m.id); if (e) { burst(e.pos.x, e.pos.y + 0.9, e.pos.z, '#d83a3a', 8, 3.4, 3, 0.5); e.barT = 4; } sfx.hit(); });
+    room.onMessage('mobDie', (m) => { burst(m.x, m.y + 0.6, m.z, '#dddddd', 16, 4.2, 3.5, 0.8); sfx.breakBlock(); });
+    room.onMessage('boom', (m) => { burst(m.x, m.y, m.z, '#ffb030', 40, 9, 7, 1.1); burst(m.x, m.y, m.z, '#4a4a4a', 30, 7, 6, 1.3); sfx.boom?.(); G.shakeT = 0.5; });
     room.state.piles.onAdd((pile, id) => addPile(pile, id)); room.state.piles.onRemove((pile, id) => { const e = S.piles.get(id); if (e) { e.obj.parent?.remove(e.obj); S.piles.delete(id); } });
   }
   function addPile(pile, id) {
@@ -67,11 +73,36 @@ export function createOneBlock(ctx) {
     S.group.add(obj); S.piles.set(id, { obj, pile });
   }
 
+  // ---- mobs ----
+  const angDiff = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+  function addMob(mob, id) {
+    if (!S.group || S.mobs.has(id)) return; const mm = makeMob(mob.type); S.group.add(mm.group);
+    const back = new THREE.Sprite(new THREE.SpriteMaterial({ color: '#1a1020', depthTest: false, transparent: true })), fill = new THREE.Sprite(new THREE.SpriteMaterial({ color: '#e8382e', depthTest: false, transparent: true }));
+    back.scale.set(0.74, 0.1, 1); fill.center.set(0, 0.5); fill.scale.set(0.68, 0.06, 1); fill.position.x = -0.34; back.renderOrder = 30; fill.renderOrder = 31; const bar = new THREE.Group(); bar.add(back, fill); bar.position.y = mm.height + 0.3; bar.visible = false; mm.group.add(bar);
+    S.mobs.set(id, { mob, mm, pos: new THREE.Vector3(mob.x, mob.y, mob.z), last: new THREE.Vector3(mob.x, mob.y, mob.z), ry: mob.ry, bar, fill, barT: 0, lastHp: mob.hp, max: mob.hp });
+  }
+  function removeMob(id) { const e = S.mobs.get(id); if (!e) return; S.mobs.delete(id); if (e.mob.hp > 0 && e.mob.sw >= 0.99) { e.mm.group.parent?.remove(e.mm.group); return; } S.dying.push({ e, t: 0 }); }
+  function updateMobs(dt, clock) {
+    S.mobs.forEach((e) => {
+      const m = e.mob, k = 1 - Math.exp(-dt * 14); e.pos.x += (m.x - e.pos.x) * k; e.pos.y += (m.y - e.pos.y) * k; e.pos.z += (m.z - e.pos.z) * k;
+      const sp = Math.hypot(e.pos.x - e.last.x, e.pos.z - e.last.z) / Math.max(dt, 1e-3), vy = (e.pos.y - e.last.y) / Math.max(dt, 1e-3); e.last.copy(e.pos); e.ry += angDiff(e.ry, m.ry) * Math.min(1, dt * 12);
+      e.mm.group.position.copy(e.pos); e.mm.group.rotation.y = e.ry;
+      const dxp = G.body.x - e.pos.x, dzp = G.body.z - e.pos.z, near = Math.hypot(dxp, dzp) < 7;
+      e.mm.tick(dt, { moving: (m.st & ST.MOVING) !== 0, hurt: (m.st & ST.HURT) !== 0, burn: (m.st & ST.BURN) !== 0, eat: (m.st & ST.EAT) !== 0, sw: m.sw, speed: sp, air: vy < -1.2, look: near ? angDiff(e.ry, Math.atan2(-dxp, -dzp)) : 0, t: clock });
+      if (m.hp !== e.lastHp) { e.lastHp = m.hp; e.barT = 4; } e.barT = Math.max(0, e.barT - dt); e.bar.visible = e.barT > 0 && m.hp < e.max; if (e.bar.visible) e.fill.scale.x = 0.68 * Math.max(0, m.hp / e.max);
+    });
+    S.dying = S.dying.filter((d) => { d.t += dt; const g = d.e.mm.group; g.rotation.z = Math.min(1.5, d.t * 4); g.position.y -= dt * 0.25; d.e.bar.visible = false; if (d.t > 0.55) { g.parent?.remove(g); return false; } return true; });
+  }
+
   // ---- mouse: esquerdo quebra (segurando), direito usa (coloca, planta, interage ou come) ----
   const selId = (me) => parseInv(me.inv)[G.obSel]?.id || 0;
   function act(button, room, me, blk) {
     const now = performance.now();
     if (button === 0) {
+      if (rayBox && S.mobs.size) { // mobs primeiro: se a mira acerta um bicho mais perto que o bloco, o clique é um ataque
+        const { dir, eye } = aim(); let best = null; S.mobs.forEach((e, key) => { const [hw, h] = MOB_BOX[e.mob.type], t = rayBox(eye, dir, [e.pos.x - hw, e.pos.y, e.pos.z - hw], [e.pos.x + hw, e.pos.y + h, e.pos.z + hw], 4.3); if (t !== null && (!best || t < best.t)) best = { key, t }; });
+        if (best && (!blk || best.t < blk.dist)) { room.send('hitMob', { id: best.key }); if (now - S.lastSwing > 280) { S.lastSwing = now; G.swingT = 0.22; G.myAvatar?.userData.attack(); sfx.swing(); } return; }
+      }
       if (blk) { room.send('break', { x: blk.x, y: blk.y, z: blk.z }); if (now - S.lastSwing > 280) { S.lastSwing = now; G.swingT = 0.2; G.myAvatar?.userData.attack(); } }
       return;
     }
@@ -103,6 +134,7 @@ export function createOneBlock(ctx) {
     const k = Math.max(0, Math.min(1, (f - 0.3) / 0.7)), D = G.skyDefault, dusk = Math.max(0, 1 - Math.abs(f - 0.62) / 0.3) * (k > 0.02 && k < 0.98 ? 1 : 0);
     const top = mixHex(NIGHT_SKY.top, D.top, k), hor = mixHex(NIGHT_SKY.horizon, D.horizon, k).lerp(new THREE.Color('#ff8a4a'), dusk * 0.5), fog = mixHex(NIGHT_SKY.fog, D.fog, k).lerp(new THREE.Color('#ff9a60'), dusk * 0.35);
     G.paintSky('#' + top.getHexString(), '#' + hor.getHexString(), '#' + fog.getHexString()); G.seaMat?.color.setScalar(0.16 + 0.84 * k); // o mar escurece junto
+    if (G.lights) { G.lights.amb.intensity = G.lights.ambBase * (0.28 + 0.72 * k); G.lights.dl.intensity = G.lights.dlBase * (0.12 + 0.88 * k); } // e os mobs, que usam a luz da cena
   }
   // ---- luz por bloco: recalcula quando um bloco muda e refaz só as partes do mapa perto da mudança ----
   function blockChanged(x, y, z) { S.pending.push(x, y, z); }
@@ -118,6 +150,7 @@ export function createOneBlock(ctx) {
     // barra e rachadura de mineração (sobre o bloco que a mira acerca)
     const mineEl = $('obMine'), mining = me.mine > 0 && me.alive; if (mineEl) { mineEl.classList.toggle('hidden', !mining); if (mining) mineEl.firstElementChild.style.width = Math.min(100, me.mine * 100).toFixed(0) + '%'; }
     if (S.crack) { const { dir, eye } = aim(), b = raycast(G.world, eye, dir, 6); if (mining && b) { S.crack.visible = true; S.crack.position.set(b.x + 0.5, b.y + 0.5, b.z + 0.5); const t = crackTextures()[Math.min(9, Math.floor(me.mine * 10))]; if (S.crack.material.map !== t) { S.crack.material.map = t; S.crack.material.needsUpdate = true; } } else S.crack.visible = false; }
+    updateMobs(dt, clock);
     S.piles.forEach((e) => { e.obj.position.set(e.pile.x, e.pile.y + 0.25 + Math.sin(clock * 3 + e.pile.x) * 0.06, e.pile.z); e.obj.rotation.y += dt * 1.2; });
     if (S.invOpen && Math.floor(clock * 4) % 4 === 0 && !S.invDirty) { S.invDirty = true; setTimeout(() => { S.invDirty = false; if (S.invOpen) renderInv(room); }, 10); }
   }

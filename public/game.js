@@ -127,8 +127,8 @@ const vmArm = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.38), new THREE.Me
 const vmSword = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.62), new THREE.MeshLambertMaterial({ color: '#cfd3da' }));
 vmSword.position.set(0, 0.08, -0.28); vmSword.rotation.x = 0.55; vmSword.scale.set(0.8, 0.8, 0.8); vmSword.visible = false;
 view.add(vmArm, vmSword);
-scene.add(new THREE.AmbientLight('#ffffff', 1.1));
-const dl = new THREE.DirectionalLight('#ffffff', 1.0); dl.position.set(0.6, 1, 0.4); scene.add(dl);
+const ambLight = new THREE.AmbientLight('#ffffff', 1.1); scene.add(ambLight);
+const dl = new THREE.DirectionalLight('#ffffff', 1.0); dl.position.set(0.6, 1, 0.4); scene.add(dl); // (o One Block escurece as luzes à noite)
 
 // ---------------- Estado ----------------
 const G = {
@@ -139,9 +139,9 @@ const G = {
   orbMeshes: new Map(), myAvatar: null, avStates: new Map(), moving: [], target: null, slot: 1, particles: [], tnts: [], shake: 0,
 };
 scene.add(G.decor);
-G.paintSky = paintSky; G.skyDefault = SKY_DEFAULT; G.sun = sun; G.skyUniform = skyU; G.seaMat = seaMat;
+G.lights = { amb: ambLight, dl, ambBase: 1.1, dlBase: 1.0 }; G.paintSky = paintSky; G.skyDefault = SKY_DEFAULT; G.sun = sun; G.skyUniform = skyU; G.seaMat = seaMat;
 const SP = createStealPet({ G, scene, $, toast, banner, camera });
-const OBK = createOneBlock({ G, $, toast, banner, burst: (...a) => burst(...a), scene, camera, aim: () => aim(), raycast, heartIcon });
+const OBK = createOneBlock({ G, $, toast, banner, burst: (...a) => burst(...a), scene, camera, aim: () => aim(), raycast, rayBox, heartIcon });
 G.obSelect = (i) => G.room && OBK.select(G.room, i);
 const Admin = initAdmin({ G, $, toast, aim: () => aim(), raycast, atlas, lock: () => canvas.requestPointerLock?.() });
 G.mapEdits = new Map(); // edições do administrador recebidas do servidor ("x,y,z" -> id); reaplicadas sempre que o mapa é refeito

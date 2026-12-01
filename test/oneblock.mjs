@@ -19,6 +19,7 @@ class Tracked extends OneBlockRoom { onCreate(o) { super.onCreate(o); globalThis
 await new Promise((r) => http.listen(2596, r));
 try {
   const cl = await new Client('ws://localhost:2596').joinOrCreate('oneblock', { name: 'Minerador' }), ob = globalThis.__ob, sid = cl.sessionId, me = ob.state.players.get(sid), bl = ob.world.meta.block;
+  ob.mobs.autoSpawn = false; // este teste não quer mobs aparecendo sozinhos (os mobs têm teste próprio)
   const got = { deny: [], died: 0, respawned: 0, day: [], ui: [], ate: 0, chat: [] };
   cl.onMessage('deny', (m) => got.deny.push(m.text)); cl.onMessage('died', () => got.died++); cl.onMessage('respawned', () => got.respawned++); cl.onMessage('obDay', (m) => got.day.push(m.night)); cl.onMessage('ui', (m) => got.ui.push(m)); cl.onMessage('ate', () => got.ate++); cl.onMessage('chat', (m) => got.chat.push(m.text));
   ['got', 'hurt', 'kb', 'b', 'blocks', 'obBreak', 'obPhase', 'sleep', 'coins', 'phase', 'reset'].forEach((k) => cl.onMessage(k, () => {}));

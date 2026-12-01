@@ -5,6 +5,7 @@ import { BaseRoom, Pile as PileSchema } from './rooms.js';
 import { B, BLOCKS } from '../shared/blocks.js';
 import { CFG } from '../shared/physics.js';
 import { OB_TOP, OB_PHASES, phaseIndexOf, LOOT } from '../shared/oneblock.js';
+import { MobManager } from './obmobs.js';
 import { IT, ITEMS, MAX_STACK, MAX_TYPES, HOTBAR, PLANT, INTERACTIVE, mineInfo, dropsOf, toolOf, itemName, isBlockItem, LightMap, DAY, isNight, skyLevel, HUNGER, DEATH_PILE_SECS } from '../shared/survival.js';
 
 export const OB = { reach: 5.6, respawn: 3, goal: OB_PHASES.at(-1).until };
@@ -25,6 +26,8 @@ export class OneBlockRoom extends BaseRoom {
     this.onMessage('use', (c, m) => this.rate(c.sessionId, 'use', 110) && this.onUse(c, m));
     this.onMessage('sel', (c, m) => { const p = this.state.players.get(c.sessionId); if (p) p.sel = Math.max(0, Math.min(HOTBAR - 1, Math.floor(m?.i) || 0)); });
     this.onMessage('invMove', (c, m) => this.invMove(c.sessionId, Math.floor(m?.id), Math.floor(m?.to)));
+    this.mobs = new MobManager(this);
+    this.onMessage('hitMob', (c, m) => { const p = this.state.players.get(c.sessionId); if (p) this.mobs.hit(c.sessionId, p, String(m?.id)); });
     this.renew();
   }
   spawnFor(p) { return this.spawnOf(p); }
@@ -216,7 +219,7 @@ export class OneBlockRoom extends BaseRoom {
     this.state.piles.forEach((pile, k) => { pile.ttl -= dt; if (pile.ttl <= 0) this.state.piles.delete(k); });
     this.collectPiles();
     this.lightT += dt; if (this.lightT > 0.5 && this.lm.dirty) { this.lightT = 0; this.lm.update(); }
-    this.tickWorld?.(dt);
+    this.mobs.update(dt);
   }
   lightAt(x, y, z) { return this.lm.at(x, y, z, skyLevel(this.state.tod)); }
 }
