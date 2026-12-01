@@ -35,9 +35,9 @@ export class Pet extends Schema {}
 defineTypes(Pet, { type: 'number', size: 'number', mut: 'number', owner: 'string', slot: 'number', holder: 'string', fav: 'number' });
 export class TeamState extends Schema {}
 defineTypes(TeamState, { bed: 'boolean', alive: 'number', members: 'number', sharp: 'number', prot: 'number', forge: 'number' });
-// One Block (sobrevivência): mobs (vaca, ovelha, galinha, zumbi, creeper) e pilhas de itens (morte, drops)
+// One Block (sobrevivência): mobs (vaca, ovelha, galinha, penitente, estourao) e pilhas de itens (morte, drops)
 export class Mob extends Schema {}
-defineTypes(Mob, { type: 'number', x: 'number', y: 'number', z: 'number', ry: 'number', hp: 'number', st: 'number', sw: 'number' }); // st: bits 1 andando, 2 machucado, 4 fusível (creeper), 8 pegando fogo, 16 comendo
+defineTypes(Mob, { type: 'number', x: 'number', y: 'number', z: 'number', ry: 'number', hp: 'number', st: 'number', sw: 'number' }); // st: bits 1 andando, 2 machucado, 4 fusível (estourao), 8 pegando fogo, 16 comendo
 export class Pile extends Schema {}
 defineTypes(Pile, { x: 'number', y: 'number', z: 'number', kind: 'string', items: 'string', ttl: 'number' });
 export class GameState extends Schema {

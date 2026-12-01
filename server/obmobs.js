@@ -1,11 +1,11 @@
 // One Block: mobs no servidor. Física compartilhada (a mesma dos jogadores), IA simples por tipo, nascimento por luz e hora do dia, combate e drops.
 //  - Vaca: passeia, foge quando machucada.            - Ovelha: passeia e come grama (a grama vira terra e ela se cura).
-//  - Galinha: ágil, cai devagar e bota ovos.           - Zumbi: persegue e bate; pega fogo ao sol.
-//  - Creeper: persegue em silêncio, acende o pavio perto de você e EXPLODE (fura o chão e machuca).
+//  - Galinha: ágil, cai devagar e bota ovos.           - Penitente: persegue e bate; pega fogo ao sol.
+//  - Estourão: persegue em silêncio, acende o pavio perto de você e EXPLODE (fura o chão e machuca).
 import { Mob as MobSchema } from './rooms.js';
 import { advance, newBody, MOVE } from '../shared/physics.js';
 import { B } from '../shared/blocks.js';
-import { MOBS, MOB, ST, CREEPER, ZOMBIE, MOB_CAPS, SPAWN } from '../shared/mobs.js';
+import { MOBS, MOB, ST, POD, ZOMBIE, MOB_CAPS, SPAWN } from '../shared/mobs.js';
 import { IT, MOB_LIGHT_MAX_SPAWN, PASSIVE_MIN_LIGHT, skyLevel, attackDamage, isNight } from '../shared/survival.js';
 import { OB_TOP } from '../shared/oneblock.js';
 
@@ -38,9 +38,9 @@ export class MobManager {
       else { this.wander(m, dt, 0.5); mx = m.wx || 0; mz = m.wz || 0; }
       // pega fogo ao sol (de dia, com o céu aberto em cima)
       if (skyLevel(this.room.state.tod) >= 12 && this.room.lm.exposed(Math.floor(b.x), Math.floor(b.y) + 1, Math.floor(b.z))) { m.burnT += dt; st |= ST.BURN; m.burnTick += dt; if (m.burnTick >= ZOMBIE.burnEvery) { m.burnTick = 0; m.hp -= ZOMBIE.burn; if (m.hp <= 0) { this.die(m, null); return; } } } else m.burnT = 0;
-    } else if (m.type === MOB.CREEPER) {
-      if (m.fuse > 0 || (near && near.d < CREEPER.trigger)) {
-        if (near && near.d < CREEPER.cancel) { m.fuse += dt; st |= ST.FUSE; if (m.fuse >= CREEPER.fuse) { this.explode(m); return; } } else m.fuse = Math.max(0, m.fuse - dt * 2); // longe demais: o pavio apaga
+    } else if (m.type === MOB.POD) {
+      if (m.fuse > 0 || (near && near.d < POD.trigger)) {
+        if (near && near.d < POD.cancel) { m.fuse += dt; st |= ST.FUSE; if (m.fuse >= POD.fuse) { this.explode(m); return; } } else m.fuse = Math.max(0, m.fuse - dt * 2); // longe demais: o pavio apaga
       } else if (near) { const dx = near.p.x - b.x, dz = near.p.z - b.z, d = near.d || 1; mx = dx / d; mz = dz / d; } else { this.wander(m, dt, 0.5); mx = m.wx || 0; mz = m.wz || 0; }
       if (m.fuse > 0) st |= ST.FUSE;
       if (m.age > 25 && skyLevel(this.room.state.tod) >= 12 && !this.nearest(players, b, 12)) { this.remove(m); return; } // de dia, sem ninguém por perto, some
@@ -64,7 +64,7 @@ export class MobManager {
     if (m.type === MOB.CHICKEN && b.vy < -2.4) b.vy = -2.4;                        // galinha cai devagar (bate as asas)
     if (b.y < w.meta.killY) { this.remove(m); return; }
     if (m.hurtT > 0) st |= ST.HURT;
-    const s = m.sch; s.x = b.x; s.y = b.y; s.z = b.z; s.ry = m.ry; s.hp = m.hp; s.st = st; s.sw = Math.min(1, m.fuse / CREEPER.fuse);
+    const s = m.sch; s.x = b.x; s.y = b.y; s.z = b.z; s.ry = m.ry; s.hp = m.hp; s.st = st; s.sw = Math.min(1, m.fuse / POD.fuse);
   }
   // passivos: ficam parados um tempo e depois caminham até um ponto perto
   wander(m, dt, slow) {
@@ -94,9 +94,9 @@ export class MobManager {
     this.remove(m);
   }
   explode(m) {
-    const r = this.room, w = this.world, b = m.body, cx = b.x, cy = b.y + 0.6, cz = b.z, R = CREEPER.radius, bl = w.meta.block;
+    const r = this.room, w = this.world, b = m.body, cx = b.x, cy = b.y + 0.6, cz = b.z, R = POD.radius, bl = w.meta.block;
     r.broadcast('boom', { x: cx, y: cy, z: cz });
-    r.state.players.forEach((p, sid) => { if (!p.alive) return; const d = Math.hypot(p.x - cx, p.y + 0.9 - cy, p.z - cz); if (d < R + 1.6) { const k = d || 1; r.damage(sid, Math.max(1, Math.round(CREEPER.maxDmg * (1 - d / (R + 1.6)))), ((p.x - cx) / k) * 10, ((p.z - cz) / k) * 10); } });
+    r.state.players.forEach((p, sid) => { if (!p.alive) return; const d = Math.hypot(p.x - cx, p.y + 0.9 - cy, p.z - cz); if (d < R + 1.6) { const k = d || 1; r.damage(sid, Math.max(1, Math.round(POD.maxDmg * (1 - d / (R + 1.6)))), ((p.x - cx) / k) * 10, ((p.z - cz) / k) * 10); } });
     const R2 = Math.ceil(R), broke = [];
     for (let dx = -R2; dx <= R2; dx++) for (let dy = -R2; dy <= R2; dy++) for (let dz = -R2; dz <= R2; dz++) {
       const x = Math.floor(cx) + dx, y = Math.floor(cy) + dy, z = Math.floor(cz) + dz, id = w.get(x, y, z); if (id === B.AIR || (x === bl.x && y === bl.y && z === bl.z)) continue;

@@ -1,5 +1,5 @@
-// Teste dos mobs do One Block: regras de nascimento (luz, dia/noite, grama), IA de cada um dos 5 (vaca, ovelha, galinha, zumbi, creeper),
-// combate com espada, drops em pilhas, fogo do zumbi ao sol, explosão do creeper. Servidor em processo e cliente real.
+// Teste dos mobs do One Block: regras de nascimento (luz, dia/noite, grama), IA de cada um dos 5 (vaca, ovelha, galinha, penitente, estourao),
+// combate com espada, drops em pilhas, fogo do penitente ao sol, explosão do estourao. Servidor em processo e cliente real.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import colyseus from 'colyseus';
@@ -8,7 +8,7 @@ import { createServer } from 'http';
 import { OneBlockRoom } from '../server/oneblock.js';
 import { B } from '../shared/blocks.js';
 import { IT, toolId, DAY, skyLevel, isNight } from '../shared/survival.js';
-import { MOB, ST, MOBS, CREEPER } from '../shared/mobs.js';
+import { MOB, ST, MOBS, POD } from '../shared/mobs.js';
 const require = createRequire(import.meta.url);
 const { Client } = require('colyseus.js');
 const { Server } = colyseus;
@@ -40,7 +40,7 @@ try {
   // ---- à noite: só monstros, só no escuro; a tocha afasta ----
   night(); clear(); ob.setBlock(8, 20, 8, B.TORCH); ob.setBlock(-8, 20, -8, B.TORCH); await wait(100); tries = 0; while (M.count(true) < 6 && tries++ < 800) M.trySpawn();
   assert.ok(M.count(true) >= 4, 'monstros nascem de noite (' + M.count(true) + ')'); assert.equal(M.count(false), 0, 'sem animais de noite');
-  for (const m of M.list.values()) { const l = ob.lightAt(Math.floor(m.body.x), Math.floor(m.body.y), Math.floor(m.body.z)); assert.ok(l <= 7, `monstro nasceu num lugar escuro (luz ${l})`); assert.ok(m.type === MOB.ZOMBIE || m.type === MOB.CREEPER); assert.ok(Math.hypot(m.body.x - 8, m.body.z - 8) > 5 && Math.hypot(m.body.x + 8, m.body.z + 8) > 5, 'longe das tochas'); }
+  for (const m of M.list.values()) { const l = ob.lightAt(Math.floor(m.body.x), Math.floor(m.body.y), Math.floor(m.body.z)); assert.ok(l <= 7, `monstro nasceu num lugar escuro (luz ${l})`); assert.ok(m.type === MOB.ZOMBIE || m.type === MOB.POD); assert.ok(Math.hypot(m.body.x - 8, m.body.z - 8) > 5 && Math.hypot(m.body.x + 8, m.body.z + 8) > 5, 'longe das tochas'); }
   console.log('ok nascimento: animais de dia na grama com luz; monstros só no escuro à noite, longe das tochas');
 
   // ---- vaca: foge quando machucada; espada dá mais dano; ao morrer solta couro e carne numa pilha ----
@@ -59,19 +59,19 @@ try {
   ch.eggT = 0.05; await until(() => [...ob.state.piles.values()].some((p) => p.items.startsWith(`${IT.EGG}:`)), 2000, 'ovo');
   console.log('ok ovelha come grama e se cura; galinha cai devagar e bota ovo');
 
-  // ---- zumbi: persegue, bate com recarga, pega fogo ao sol ----
+  // ---- penitente: persegue, bate com recarga, pega fogo ao sol ----
   clear(); night(); await stand(0.5, 0.5); const z = mob(MOB.ZOMBIE, 6.5, 0.5); const d0 = Math.hypot(z.body.x - me.x, z.body.z - me.z); await wait(1200);
-  assert.ok(Math.hypot(z.body.x - me.x, z.body.z - me.z) < d0 - 1.5, 'o zumbi persegue'); got.hurt = 0; await until(() => me.hp < 20, 4000, 'zumbi bateu'); const hp1 = me.hp; assert.equal(hp1, 17, 'zumbi dá 3 de dano'); await wait(500); assert.equal(me.hp, hp1, 'há recarga entre os golpes'); await until(() => me.hp < hp1, 3000, 'segundo golpe');
+  assert.ok(Math.hypot(z.body.x - me.x, z.body.z - me.z) < d0 - 1.5, 'o penitente persegue'); got.hurt = 0; await until(() => me.hp < 20, 4000, 'penitente bateu'); const hp1 = me.hp; assert.equal(hp1, 17, 'penitente dá 3 de dano'); await wait(500); assert.equal(me.hp, hp1, 'há recarga entre os golpes'); await until(() => me.hp < hp1, 3000, 'segundo golpe');
   clear(); day(); await stand(0.5, 0.5); const z2 = mob(MOB.ZOMBIE, 8.5, 8.5); z2.hp = 3; await until(() => (z2.sch.st & ST.BURN) !== 0, 2000, 'em chamas'); await until(() => !M.list.has(z2.key), 5000, 'queimou até morrer');
-  clear(); day(); await stand(0.5, 0.5); ob.setBlock(8, 23, 8, B.STONE); ob.setBlock(8, 24, 8, B.STONE); for (let x = 6; x <= 10; x++) for (let z = 6; z <= 10; z++) ob.setBlock(x, 22, z, B.STONE); // telhado: sem céu aberto, o zumbi não queima
-  const z3 = mob(MOB.ZOMBIE, 8.5, 8.5); await wait(2200); assert.ok(z3.hp > 17, 'sob um teto o zumbi não queima (hp ' + z3.hp + ')'); clear();
-  console.log('ok zumbi: persegue, bate com recarga (3 de dano), queima ao sol, protegido por um teto');
+  clear(); day(); await stand(0.5, 0.5); ob.setBlock(8, 23, 8, B.STONE); ob.setBlock(8, 24, 8, B.STONE); for (let x = 6; x <= 10; x++) for (let z = 6; z <= 10; z++) ob.setBlock(x, 22, z, B.STONE); // telhado: sem céu aberto, o penitente não queima
+  const z3 = mob(MOB.ZOMBIE, 8.5, 8.5); await wait(2200); assert.ok(z3.hp > 17, 'sob um teto o penitente não queima (hp ' + z3.hp + ')'); clear();
+  console.log('ok penitente: persegue, bate com recarga (3 de dano), queima ao sol, protegido por um teto');
 
-  // ---- creeper: acende o pavio perto de você, explode (machuca e fura o chão); longe, o pavio apaga ----
-  clear(); night(); await stand(0.5, 0.5); const cr = mob(MOB.CREEPER, 3.5, 0.5); await until(() => (cr.sch.st & ST.FUSE) !== 0, 4000, 'pavio aceso'); await wait(400); assert.ok(cr.sch.sw > 0.1, 'incha enquanto o pavio queima (sw ' + cr.sch.sw.toFixed(2) + ')');
-  got.boom = 0; me.hp = 20; await until(() => got.boom === 1, 4000, 'explodiu'); assert.ok(me.hp < 20, 'a explosão machuca: hp ' + me.hp); assert.ok(!M.list.has(cr.key), 'o creeper some'); let holes = 0; for (let x = -3; x <= 3; x++) for (let z = -3; z <= 3; z++) if (ob.world.get(x, 19, z) === B.AIR) holes++; assert.ok(holes > 0, 'a explosão fura o chão (buracos: ' + holes + ')'); assert.notEqual(ob.world.get(0, 20, 0), B.AIR, 'o bloco mágico sobrevive');
-  clear(); night(); await stand(8.5, 8.5); const cr2 = mob(MOB.CREEPER, 6, 8.5); await until(() => cr2.fuse > 0.2, 4000, 'pavio'); ob.teleport(sid, { x: -9, y: 20, z: -9 }); await until(() => cr2.fuse === 0 || !M.list.has(cr2.key), 4000, 'pavio apaga longe'); assert.ok(M.list.has(cr2.key), 'longe do jogador o creeper não explode'); clear();
-  console.log('ok creeper: pavio e inchaço, explosão machuca e fura o chão, não derruba o bloco mágico, pavio apaga se você foge');
+  // ---- estourao: acende o pavio perto de você, explode (machuca e fura o chão); longe, o pavio apaga ----
+  clear(); night(); await stand(0.5, 0.5); const cr = mob(MOB.POD, 3.5, 0.5); await until(() => (cr.sch.st & ST.FUSE) !== 0, 4000, 'pavio aceso'); await wait(400); assert.ok(cr.sch.sw > 0.1, 'incha enquanto o pavio queima (sw ' + cr.sch.sw.toFixed(2) + ')');
+  got.boom = 0; me.hp = 20; await until(() => got.boom === 1, 4000, 'explodiu'); assert.ok(me.hp < 20, 'a explosão machuca: hp ' + me.hp); assert.ok(!M.list.has(cr.key), 'o estourao some'); let holes = 0; for (let x = -3; x <= 3; x++) for (let z = -3; z <= 3; z++) if (ob.world.get(x, 19, z) === B.AIR) holes++; assert.ok(holes > 0, 'a explosão fura o chão (buracos: ' + holes + ')'); assert.notEqual(ob.world.get(0, 20, 0), B.AIR, 'o bloco mágico sobrevive');
+  clear(); night(); await stand(8.5, 8.5); const cr2 = mob(MOB.POD, 6, 8.5); await until(() => cr2.fuse > 0.2, 4000, 'pavio'); ob.teleport(sid, { x: -9, y: 20, z: -9 }); await until(() => cr2.fuse === 0 || !M.list.has(cr2.key), 4000, 'pavio apaga longe'); assert.ok(M.list.has(cr2.key), 'longe do jogador o estourao não explode'); clear();
+  console.log('ok estourao: pavio e inchaço, explosão machuca e fura o chão, não derruba o bloco mágico, pavio apaga se você foge');
 
   await cl.leave(); console.log('ok mobs: 5 tipos com IA, nascimento por luz e hora, combate e drops');
 } catch (e) { console.error('FALHOU:', e); process.exit(1); }

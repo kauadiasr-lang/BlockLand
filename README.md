@@ -167,13 +167,13 @@ Vila murada com poço, praça, ruas em cruz e em anel e 8 casas mobiliadas. Cada
 - Reaproveita o combate, a TNT, os blocos de lã/obsidiana e o kill feed do Bedwars (sem camas, equipes ou loja). Você começa com 12 de lã para fazer ponte até os baús do centro.
 - Com 1 jogador, após 22s entram **robôs** (completam 6): abrem baús, fazem ponte de lã e caçam. `node tools/simsky.mjs` simula uma partida acelerada.
 
-## One Block (sobrevivência cooperativa, estilo Minecraft)
+## One Block (sobrevivência cooperativa em ilha de um bloco)
 Você começa numa mini-ilha de 5x5 com **um bloco mágico**. A ilha **não cresce sozinha**: tudo o que você constrói vem de blocos que você mesmo quebra. O bloco mágico se renova a cada quebra e sorteia um bloco da fase atual (Planície, Mina, Campo, Abismo, Final; a fase avança pelo número de quebras).
 
 - **Controles:** botão esquerdo mantido quebra (tempo depende do bloco e da ferramenta) ou ataca mobs; direito usa/coloca/planta/come; **1–9** e roda escolhem o item; **E/I** abre inventário e receitas.
 - **Itens e ferramentas:** inventário por tipo (até 999 por pilha, 36 tipos), hotbar com os 9 primeiros. Picareta, machado, pá, espada e enxada em madeira, pedra, ferro e diamante; minério só dá item com a picareta certa.
 - **Criar:** receitas no painel (E). As com 🔨 exigem uma **bancada de trabalho** a até 5 blocos. **Fornalha:** clique com o direito, escolha o item, ela usa combustível do seu inventário (carvão, lenha, tábuas, gravetos), funde com tempo (3s por item) e acende (com luz). Coletar pelo botão; ao quebrar a fornalha o conteúdo volta.
-- **Dia e noite** (7 min): de dia nascem animais (vaca, ovelha, galinha) na grama com luz; de noite, **zumbis e creepers** em lugares escuros (luz ≤ 7). **Tochas** (14), lâmpadas, lava e fornalhas acesas iluminam por bloco e afastam monstros. Zumbi queima ao sol; creeper acende o pavio e explode (fura blocos, menos o mágico).
+- **Dia e noite** (7 min): de dia nascem animais (vaca, ovelha, galinha) na grama com luz; de noite, **penitentes e estourões** em lugares escuros (luz ≤ 7). **Tochas** (14), lâmpadas, lava e fornalhas acesas iluminam por bloco e afastam monstros. Penitente queima ao sol; estourao acende o pavio e explode (fura blocos, menos o mágico).
 - **Fome, vida e morte:** barra de fome (regeneração só com a barra cheia, sem comida a vida cai até 1 coração), comida cozida alimenta mais. Ao morrer você **perde os itens numa pilha no chão** (5 min) e renasce na **cama** (ou na ilha). Dormir numa cama pula a noite.
 - **Mundo vivo:** grama se espalha sobre terra com luz e morre sob blocos; **plantações** (trigo, cenoura, batata: enxada → terra arada → semente) crescem por estágios só com luz; **mudas** viram árvores se houver espaço. Cercas, baú (decorativo), cama, vidro e outros blocos para construir.
 - **Código:** `shared/survival.js` (itens, receitas, mineração, fome, luz), `shared/mobs.js`, `server/oneblock.js` (sala), `server/obmobs.js` (IA), `server/obcraft.js` (crafting e fornalha), `server/obgrow.js` (crescimento), `public/oneblock.js`, `public/mobmodels.js` (modelos procedurais), `public/icons.js`.
